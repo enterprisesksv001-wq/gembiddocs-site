@@ -352,6 +352,14 @@ textarea{resize:vertical;line-height:1.45}
 .grid3{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px 14px;margin-bottom:10px}
 .rqrow{display:grid;grid-template-columns:90px 1.4fr 1.2fr 1.2fr 70px 100px 110px 36px;gap:8px;align-items:end;padding:8px 0;border-bottom:1px dashed var(--line)}
 @media(max-width:900px){.rqrow{grid-template-columns:1fr 1fr}.rqrow .iconbtn{justify-self:start}}
+.edbox{background:var(--card,#fff);color:var(--ink);padding:18px;border-radius:10px;max-width:900px;margin:0 auto;display:flex;flex-direction:column;gap:10px}
+.edtop{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;padding-bottom:10px;border-bottom:1px solid var(--line)}.edtop span{flex:1 1 260px;color:var(--muted);font-size:13px}
+.edp{display:flex;flex-direction:column;gap:4px}.edp>span{font-size:11.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.edp textarea,.edtab textarea,.edtab input,.edtab select{width:100%;font:inherit;font-size:14px;padding:7px 9px;border:1px solid var(--line);border-radius:7px;background:var(--bg,#fafafa);color:var(--ink);resize:vertical;box-sizing:border-box}
+.edp.h textarea,.edp.h2 textarea{font-weight:700}
+.edtab{border-collapse:collapse;width:100%;min-width:560px}.edtab th,.edtab td{border:1px solid var(--line);padding:4px;vertical-align:top}.edtab th input{font-weight:700}.edtab td.atct{font-size:13px;min-width:220px}
+.edtab textarea{min-height:34px;resize:vertical}
+.edfix{font-size:12.5px;color:var(--muted);border:1px dashed var(--line);border-radius:7px;padding:7px 10px}
 .slotcard{padding:18px 20px;margin-bottom:18px;border:2px solid var(--acc)}.slotcard .cb-h{display:flex;gap:14px;justify-content:space-between;align-items:center;flex-wrap:wrap;margin-bottom:8px}.slotcard .cb-h b{display:block;font-size:16px}.slotcard .cb-h span{color:var(--muted);font-size:13.5px}.warnt{color:#b45309;font-weight:600}
 .reqcard{padding:18px 20px;margin-bottom:18px}.reqcard h3{margin:0 0 10px;font-size:16px}
 .reqlist{margin:0;padding:0;list-style:none;counter-reset:rq}.reqlist li{counter-increment:rq;display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
@@ -1192,7 +1200,7 @@ function applyParse(r, src) {
   const m = r.meta;
   const items = r.specs.map(s => s.name).join(', ') || m.category;
   S.b = {
-    bidNo: m.bidNo, date: today(), refNo: S.b.refNo || '',
+    bidNo: m.bidNo, bidDate: m.bidDate || '', date: today(), refNo: S.b.refNo || '',
     buyerDesig: m.buyerDesig || 'The Purchase Officer', buyerOrg: m.buyerOrg, buyerAddr: '',
     items, consignee: m.consignee, emd: m.emd, emdMode: m.emd ? 'Demand Draft' : 'Online (GeM)',
     emdNo: '', emdDate: '', emdBank: '', emdPayee: m.emdPayee, emdPayable: m.emdPayable,
@@ -1312,7 +1320,7 @@ function mFormats() {
   return out;
 }
 const DOCS = { letter: ['Covering letter', mLetter], checklist: ['Document checklist', mChecklist], und: ['Undertakings', () => mUnd()], comp: ['Technical compliance', mCompliance], fmts: ['Buyer formats', mFormats] };
-const docKeys = () => { if (typeof syncReqDocs === 'function') syncReqDocs(); const ks = Object.keys(DOCS).filter(k => k !== 'fmts' || (S.fmts && S.fmts.length)); return [...ks.filter(k => k.startsWith('rq')), ...ks.filter(k => !k.startsWith('rq'))]; };
+const docKeys = () => { if (typeof syncReqDocs === 'function') syncReqDocs(); Object.keys(DOCS).forEach(k => { if (!k.startsWith('rq') && k !== 'fmts' && !DOCS[k].w) { const f = DOCS[k][1]; DOCS[k] = [DOCS[k][0], () => applyEd(k, f())]; DOCS[k].w = 1; } }); const ks = Object.keys(DOCS).filter(k => k !== 'fmts' || (S.fmts && S.fmts.length)); return [...ks.filter(k => k.startsWith('rq')), ...ks.filter(k => !k.startsWith('rq'))]; };
 
 // ---------- HTML preview ----------
 const hl = s => esc(s).replace(/_{6,}/g, m => `<span class="blank">${m}</span>`).replace(/\n/g, '<br>');
@@ -1986,73 +1994,102 @@ const bidQtyNum = () => { const q = parseFloat(String(S.facts?.qty || '').replac
 const subj = what => P(`Subject: ${what} – GeM Bid No. ${v(S.b.bidNo)}`, true);
 const certHead = t => [lh(), refRow(), toBuyer(), { t: 'h', text: t }, subj(t)];
 
-const RQD = () => { const p = S.p; p.rq = p.rq || {}; const r = p.rq; r.to = r.to || {}; r.oto = r.oto || {}; r.orders = r.orders || []; r.ca = r.ca || {}; r.txt = r.txt || {}; return r; };
+const RQD = () => { const p = S.p; p.rq = p.rq || {}; const r = p.rq; r.to = r.to || {}; r.oto = r.oto || {}; r.orders = r.orders || []; r.ca = r.ca || {}; r.txt = r.txt || {}; r.basis = r.basis || {}; r.obasis = r.obasis || {}; return r; };
 const inrS = x => { const n = parseFloat(String(x || '').replace(/,/g, '')); return n ? n.toLocaleString('en-IN') : (x || ''); };
 const toRows = m => { const fys = lastFYs(), vals = fys.map(fy => parseFloat(String(m[fy] || '').replace(/,/g, '')) || 0), got = vals.filter(Boolean); return fys.map((fy, i) => [i + 1, fy, inrS(m[fy])]).concat([['', 'Average annual turnover', got.length ? Math.round(got.reduce((a, b) => a + b, 0) / got.length).toLocaleString('en-IN') : '']]); };
 const ordRows = (n, cols) => { const o = RQD().orders.filter(x => Object.values(x).some(v => String(v || '').trim())); const rows = o.map((x, i) => [i + 1, ...cols.map(c => c === 'value' ? inrS(x[c]) : (x[c] || ''))]); while (rows.length < n) rows.push([rows.length + 1, ...cols.map(() => '')]); return rows; };
 const rqTxt = (k, def) => { const t = RQD().txt[k]; return t != null && t.trim() ? t : def; };
+const bidRef = () => P(`Reference: GeM Bid No. ${v(S.b.bidNo)}${S.b.bidDate ? ' dated ' + S.b.bidDate : ''}`);
+const placeDate = () => P(`Place: ${S.p.place || '____________'}      Date: ${v(S.b.date)}`);
+const toBuyer2 = () => P(`To,\n${S.b.buyerDesig || 'The Buyer (Tender Inviting Authority)'},\n${v(S.b.buyerOrg)}${S.b.buyerAddr ? ',\n' + S.b.buyerAddr : ''}`);
+const letterTop = (title, subject) => [lh(), { t: 'h', text: title }, { t: 'row', l: '', r: 'Date: ' + v(S.b.date) }, toBuyer2(), P('Subject: ' + subject, true), bidRef(), P('Sir/Madam,')];
+const kv = rows => ({ t: 'table', w: [45, 55], head: ['Particulars', 'Details'], rows });
+const declare = (extra) => [P(extra || 'We declare that the details above are true and are supported by the enclosed documents.'), sign(), placeDate()];
+const qtyOf = s => { const q = (s.cl.find(c => /^Quantity:/i.test(c.text)) || {}).text || ''; const m = q.replace(/^Quantity:\s*/i, '').match(/([\d.,]+)\s*(.*)/); return m ? [m[1], m[2] || 'Nos'] : ['', '']; };
+const primary = () => { const it = S.specs.slice().sort((a, b) => (parseFloat(qtyOf(b)[0]) || 0) - (parseFloat(qtyOf(a)[0]) || 0))[0]; return it ? it.name : v(S.b.items); };
+const mseRelax = () => !!(S.p.udyam || S.p.mseCat) && /yes/i.test(S.facts?.mseExempt || '');
+const clean = s => String(s || '').replace(/\s*\(s\)/i, 's').replace(/(\d+)\s*Years?s/i, '$1 years').trim();
 function rqExperience() {
-  const p = S.p, yrs = S.facts?.experience || '';
-  return [...certHead('Experience certificate'),
-    P(rqTxt('exp', `We, M/s ${v(p.co)}${p.gemId ? ` (GeM Seller ID: ${p.gemId})` : ''}, hereby certify that we have been in the business of supply of ${v(S.b.items)} and similar products since ${v(p.inception)}${yrs ? `, which meets the experience of ${yrs.replace(/\s*\(s\)/i, 's').replace(/Years?s/i, 'years')} asked for in the bid` : ''}.`)),
-    P('Details of regular supply of same / similar category products to Central / State Government organisations, PSUs or public listed companies in the last three financial years:'),
-    { t: 'table', w: [7, 12, 27, 20, 20, 14], head: ['S. No.', 'Financial year', 'Buyer organisation', 'Contract / order no. & date', 'Items supplied', 'Value (Rs.)'], rows: ordRows(3, ['fy', 'buyer', 'no', 'items', 'value']) },
-    P('Copies of the contracts / supply orders and invoices for each year are enclosed.'),
-    P('We certify that the above information is true and correct. If any of it is found to be false, our bid may be rejected and action taken as per GeM terms.'), sign()];
+  const p = S.p, r = RQD(), yrs = clean(S.facts?.experience), since = parseInt(p.inception) || 0, now = new Date().getFullYear();
+  return [...letterTop('Experience Statement', 'Submission of documents against Experience Criteria'),
+    P(rqTxt('exp', `In support of the Experience Criteria of this bid, we submit below the details of same or similar category products supplied by ${p.oem && p.oem !== p.co ? 'us / our OEM M/s ' + p.oem : 'us'} to Central / State Government organisations and PSUs.`)),
+    kv([['Years of experience required in bid', yrs || '—'], ['Years of experience being claimed', r.claim || (since ? `${now - since} years, since ${since}` : '____ years, from ____ to ____')], ['Primary product of this bid', primary()]]),
+    { t: 'h2', text: 'Year-wise supply details' },
+    { t: 'table', w: [5, 11, 22, 20, 18, 9, 15], head: ['#', 'Financial year', 'Buyer organisation', 'Contract / PO no. and date', 'Item supplied', 'Qty', 'Value (Rs.)'], rows: ordRows(3, ['fy', 'buyer', 'no', 'items', 'qty', 'value']) },
+    { t: 'h2', text: 'Enclosures' },
+    { t: 'list', items: ['Copies of the contracts / purchase orders listed above, at least one for each year claimed.', 'CRAC or other delivery acceptance certificates for these contracts.', ...(mseRelax() ? [`Udyam Registration Certificate (MSE relaxation of the ${yrs || 'experience'} criterion).`] : [])] },
+    ...declare()];
 }
 function rqPast() {
   const p = S.p, pc = parseFloat(String(S.facts?.pastPerf || '').replace(/[^\d.]/g, '')) || 0, q = bidQtyNum(), need = pc && q ? Math.ceil(q * pc / 100) : 0;
-  return [...certHead('Past performance statement'),
-    P(rqTxt('past', `We, M/s ${v(p.co)}, certify that we${p.oem && p.oem !== p.co ? ` / our OEM M/s ${p.oem}` : ''} have supplied same or similar category products to Central / State Government organisations / PSUs / public listed companies in at least one of the last three financial years (${lastFYs().join(', ')}), as under${need ? `. Required: ${pc}% of bid quantity (${q}) = ${need} units in one financial year` : ''}.`)),
-    { t: 'table', w: [6, 22, 18, 22, 10, 12, 10], head: ['S. No.', 'Buyer organisation & address', 'Contract / order no. & date', 'Items supplied', 'Qty', 'Value (Rs.)', 'Date of completion'], rows: ordRows(4, ['buyer', 'no', 'items', 'qty', 'value', 'done']) },
-    P('Copies of the above contracts / orders along with invoices and proof of delivery are enclosed.'),
-    P('We certify that the above information is true. We understand that the bid is liable to be rejected if any of it is found to be false.'), sign()];
+  const by = {}; RQD().orders.forEach(o => { const n = parseFloat(String(o.qty || '').replace(/,/g, '')) || 0; if (n && o.fy) by[o.fy] = (by[o.fy] || 0) + n; });
+  const best = Object.entries(by).sort((a, b) => b[1] - a[1])[0];
+  return [...letterTop('Past Performance Statement', 'Submission of documents against Past Performance'),
+    P(rqTxt('past', `In support of the Past Performance criterion of this bid, we submit the details of same or similar category products supplied by ${p.oem && p.oem !== p.co ? 'us / our OEM M/s ' + p.oem : 'us'} to Central / State Government organisations and PSUs in the last three financial years (${lastFYs().join(', ')}).`)),
+    kv([['Primary product and total bid quantity', `${primary()}; total ${q || '____'}`], ['Past performance required', pc ? pc + ' %' : '—'], [`Quantity to be shown${pc && q ? ` (${pc} % of ${q} = ${+(q * pc / 100).toFixed(2)})` : ''}`, need ? String(need) : '____'], ['Highest quantity supplied in a single year', best ? `${best[1]} in FY ${best[0]}` : '______ in FY ______']]),
+    { t: 'h2', text: 'Supply details' },
+    { t: 'table', w: [5, 11, 22, 20, 18, 9, 15], head: ['#', 'Financial year', 'Buyer organisation', 'Contract / PO no. and date', 'Item supplied', 'Qty', 'Date delivered'], rows: ordRows(3, ['fy', 'buyer', 'no', 'items', 'qty', 'done']) },
+    { t: 'h2', text: 'Enclosures' },
+    { t: 'list', items: ['Copies of the contracts / purchase orders listed above, with invoices.', 'CRAC or other delivery acceptance certificates issued by the buyers.'] },
+    ...declare()];
 }
-function rqTurnover() {
-  const p = S.p, req = S.facts?.turnover;
-  return [...certHead('Annual turnover statement'),
-    P(rqTxt('to', `We, M/s ${v(p.co)}${p.pan ? ` (PAN: ${p.pan})` : ''}${p.gst ? `, GSTIN ${p.gst}` : ''}, hereby declare our annual turnover for the last three financial years as under${req ? ` (required in the bid: ${req})` : ''}:`)),
-    { t: 'table', w: [10, 40, 50], head: ['S. No.', 'Financial year', 'Turnover (Rs.)'], rows: toRows(RQD().to) },
-    P('Audited balance sheets / CA certificate for the above years are enclosed.'), sign()];
+function toTable(m, basis) {
+  const fys = lastFYs(), vals = fys.map(fy => parseFloat(String(m[fy] || '').replace(/,/g, '')) || 0), got = vals.filter(Boolean), avg = got.length ? Math.round(got.reduce((a, b) => a + b, 0) / got.length) : 0;
+  return [{ t: 'table', w: [7, 25, 34, 34], head: ['#', 'Financial year', 'Annual turnover (Rs.)', 'Basis'], rows: fys.map((fy, i) => [i + 1, fy, inrS(m[fy]), basis[fy] || 'Audited']).concat([['', 'Average of 3 years', avg ? avg.toLocaleString('en-IN') : '', '']]) },
+    P(`Average annual turnover in words: Rupees ${avg ? inWords(avg) : '________________'} only.`)];
 }
+const caSign = () => (c => P(`For ${c.firm || '____________________'}, Chartered Accountants\n\n\n(Signature and seal of Chartered Accountant)\nName: ${c.name || '____________________'}\nMembership No.: ${c.mno || '__________'}      Firm Registration No.: ${c.frn || '__________'}\nUDIN: ${c.udin || '____________________'}\nPlace: ${c.place || '____________'}      Date: ____________`))(RQD().ca);
 function rqCA() {
-  const p = S.p;
-  return [{ t: 'sub', text: "(To be given on the Chartered Accountant's letterhead)" }, refRow(), { t: 'h', text: 'Certificate of annual turnover' },
-    P('TO WHOMSOEVER IT MAY CONCERN', true),
-    P(`This is to certify that the annual turnover of M/s ${v(p.co)}, ${v(addr1())}${p.pan ? `, PAN ${p.pan}` : ''}${p.gst ? `, GSTIN ${p.gst}` : ''}, as per the audited financial statements for the last three financial years is as under:`),
-    { t: 'table', w: [10, 40, 50], head: ['S. No.', 'Financial year', 'Turnover (Rs.)'], rows: toRows(RQD().to) },
-    P(`This certificate is issued at the request of the firm for submission against GeM Bid No. ${v(S.b.bidNo)}.`),
-    (c => P(`For ${c.firm || '____________________'} Chartered Accountants\nFirm Registration No.: ${c.frn || '____________'}\n\n\n(Signature & seal)\nName: ${c.name || '____________________'}\nMembership No.: ${c.mno || '____________'}\nUDIN: ${c.udin || '____________________'}\nPlace: ${c.place || '____________'}   Date: ____________`))(RQD().ca)];
+  const p = S.p, r = RQD();
+  return [{ t: 'sub', text: "[Print on the letterhead of your Chartered Accountant and delete this line]" }, { t: 'h', text: 'Bidder Turnover Certificate' }, P('TO WHOMSOEVER IT MAY CONCERN', true), bidRef(),
+    P(rqTxt('to', `This is to certify that the annual turnover of M/s ${v(p.co)}, having its place of business at ${v(addr1())}${p.gst ? ', GSTIN ' + p.gst : ''}${p.pan ? ', PAN ' + p.pan : ''}, for the last three financial years is as follows:`)),
+    ...toTable(r.to, r.basis || {}),
+    P('This certificate is based on the audited financial statements / books of account / income tax returns / GST returns produced before us for verification, and is issued at the request of the firm for submission against the above bid.'),
+    caSign()];
 }
 function rqOEMTurnover() {
-  const p = S.p, req = S.facts?.oemTurnover;
-  return [lh(true), refRow(), toBuyer(), { t: 'h', text: 'OEM annual turnover certificate' }, subj('OEM annual turnover'),
-    P(`We, M/s ${v(p.oem || p.co)}${p.oemAddr ? ', ' + p.oemAddr.replace(/\s*\n\s*/g, ', ') : ''}, the Original Equipment Manufacturer (OEM) of the products offered by M/s ${v(p.co)} in the above bid, hereby certify our annual turnover for the last three financial years${req ? ` (required in the bid: ${req})` : ''}:`),
-    { t: 'table', w: [10, 40, 50], head: ['S. No.', 'Financial year', 'Turnover (Rs.)'], rows: toRows(RQD().oto) },
-    P('Certified by our Chartered Accountant (name, membership no. and UDIN): ______________________________'),
-    P('Audited balance sheets / CA certificate are enclosed.'), sign(true)];
+  const p = S.p, r = RQD();
+  return [{ t: 'sub', text: "[Print on the letterhead of the OEM's Chartered Accountant and delete this line]" }, { t: 'h', text: 'OEM Annual Turnover Certificate' }, P('TO WHOMSOEVER IT MAY CONCERN', true), bidRef(),
+    P(rqTxt('oto', `This is to certify that the annual turnover of M/s ${v(p.oem)}, having its registered office at ${v((p.oemAddr || '').replace(/\s*\n\s*/g, ', '))}${r.oemGst ? ', GSTIN ' + r.oemGst : ''}, being the Original Equipment Manufacturer of ${primary()}, for the last three financial years is as follows:`)),
+    ...toTable(r.oto, r.obasis || {}),
+    P(`This certificate is based on the audited financial statements / books of account of the OEM produced before us for verification, and is issued at the request of the OEM for submission by M/s ${v(p.co)} against the above bid.`),
+    caSign()];
 }
 function rqBoQ() {
-  const rows = S.specs.map((s, i) => { const q = (s.cl.find(c => /^Quantity:/i.test(c.text)) || {}).text || ''; return [i + 1, s.name, q.replace(/^Quantity:\s*/i, ''), s.make || '', 'Complied']; });
-  return [...certHead('Compliance of BoQ specification'),
-    P(rqTxt('boq', `We, M/s ${v(S.p.co)}, confirm that the items offered by us comply in full with the BoQ / specifications of the above bid, as under:`)),
-    { t: 'table', w: [8, 40, 14, 22, 16], head: ['S. No.', 'Item (as per BoQ)', 'Quantity', 'Offered brand / make', 'Compliance'], rows },
-    P('Supporting documents (brochure / catalogue / test reports of the offered products) are enclosed.'),
-    P('We confirm there is no deviation from the BoQ specifications.'), sign()];
+  const rows = S.specs.map((s, i) => { const [q, u] = qtyOf(s), spec = s.cl.filter(c => !/^Quantity:/i.test(c.text)).map(c => c.text).join('; ');
+    return [i + 1, s.name + (spec ? ' – ' + spec : ''), q, u, [s.make, s.model].filter(Boolean).join(' / '), s.offer || '', s.ok || 'Yes']; });
+  const tot = bidQtyNum(), del = S.facts?.delivery, sample = S.atc.some(a => /sample/i.test(a.text));
+  return [...letterTop('BoQ Specification Compliance Sheet', 'Compliance of BoQ specification and supporting documents'),
+    P(rqTxt('boq', `We submit below the item-wise compliance of our offered products with the BoQ.${tot ? ' Total quantity: ' + tot + '.' : ''}${del ? ' Delivery period: ' + del + ' days.' : ''}`)),
+    { t: 'table', w: [5, 31, 7, 8, 17, 20, 12], head: ['#', 'BoQ item and specification', 'Qty', 'Unit', 'Make / model offered', 'Specification offered', 'Complied'], rows },
+    { t: 'h2', text: 'Supporting documents' },
+    { t: 'list', items: ['Product catalogues / datasheets of the offered items.', ...(sample ? ['Sample report, enclosed with Additional Doc 1.'] : [])] },
+    ...declare('We confirm that the specifications offered are correctly stated above and that any item marked “No” is a deviation from the BoQ.')];
 }
 function rqDeclaration(name) {
-  return [...certHead(name),
-    P(`We, M/s ${v(S.p.co)}, hereby confirm and undertake the following in respect of "${name}" as asked in the above bid:`),
-    P('______________________________________________________________________________\n______________________________________________________________________________'),
-    P('Supporting documents are enclosed.'), sign()];
+  return [...letterTop(name, 'Submission of documents against ' + name),
+    P(rqTxt('d:' + name, `We, M/s ${v(S.p.co)}, submit the following in respect of "${name}" as asked in the above bid:\n______________________________________________________________________________`)),
+    { t: 'h2', text: 'Enclosures' }, { t: 'list', items: ['__________________________'] }, ...declare()];
+}
+function rqATC() {
+  return [...letterTop('ATC Compliance Statement', 'Additional Document: compliance with the buyer Additional Terms & Conditions (ATC)'),
+    P(rqTxt('atc', 'Our response to the Additional Terms & Conditions of this bid is given below.')),
+    { t: 'table', w: [6, 50, 26, 18], head: ['#', 'ATC term', 'Our response', 'Enclosure / page'], rows: S.atc.map((a, i) => [i + 1, a.text, a.a || 'Accepted', a.enc || '']) },
+    ...declare('We declare that the responses above are true and are supported by the enclosed documents.')];
+}
+function rqATCcerts() {
+  const want = [...new Set((S.docs || []).filter(d => d.src !== 'GeM bid document' && OWNDOC.test(d.text)).map(d => d.text))];
+  return [...letterTop('Certificates Requested in ATC', 'Certificates asked for in the Additional Terms & Conditions (ATC)'),
+    P('The following certificates asked for in the ATC of this bid are enclosed:'),
+    { t: 'table', w: [8, 62, 30], head: ['#', 'Certificate', 'Enclosed at page'], rows: (want.length ? want : ['__________________']).map((x, i) => [i + 1, x, '']) }, ...declare()];
 }
 const RQ = [
-  [/\bCA\b|chartered accountant|balance sheet/i, 'CA turnover certificate (format)', rqCA],
-  [/oem.{0,20}turnover/i, 'OEM turnover certificate', rqOEMTurnover],
-  [/turnover/i, 'Turnover statement', rqTurnover],
+  [/\bCA\b|chartered accountant|balance sheet/i, 'Bidder turnover CA certificate', rqCA],
+  [/oem.{0,20}turnover/i, 'OEM turnover CA certificate', rqOEMTurnover],
+  [/turnover/i, 'Bidder turnover CA certificate', rqCA],
   [/past performance/i, 'Past performance statement', rqPast],
-  [/experience/i, 'Experience certificate', rqExperience],
-  [/boq|bill of quantit|compliance of .*specification|technical compliance/i, 'BoQ compliance statement', rqBoQ],
+  [/experience/i, 'Experience statement', rqExperience],
+  [/boq|bill of quantit|compliance of .*specification|technical compliance/i, 'BoQ compliance sheet', rqBoQ],
 ];
 // Documents only you have: certificates, registrations, licences, brochures, invoices.
 const OWNDOC = /\biso\b|\bbis\b|certificate of (registration|incorporation)|\bgst\b|\bpan\b|udyam|msme|nsic|licen[cs]e|cancel+ed cheque|brochure|catalog|test report|\bitr\b|income tax return|power of attorney|registration certificate|dpiit|startup|\bce\b|fssai|nabl|purchase order copies|invoice copies/i;
@@ -2064,33 +2101,40 @@ function reqList() {
     return { d, title: d.text.replace(/\s*\(.*$/, '').slice(0, 60), fn: () => rqDeclaration(d.text) };
   });
 }
+const rqKey = t => 'rq_' + t.replace(/[^A-Za-z0-9]+/g, '-');
 function syncReqDocs() {
   Object.keys(DOCS).filter(k => k.startsWith('rq')).forEach(k => { delete DOCS[k]; delete DDESC[k]; });
-  const seen = new Set();
-  reqList().forEach((r, i) => { if (!r.fn || seen.has(r.title)) return; seen.add(r.title); DOCS['rq' + i] = [r.title, r.fn]; DDESC['rq' + i] = 'Asked in the bid: ' + r.d.text; });
+  reqList().forEach(r => { if (!r.fn) return; const k = rqKey(r.title); if (DOCS[k]) return; DOCS[k] = [r.title, () => applyEd(k, r.fn())]; DDESC[k] = 'Asked in the bid: ' + r.d.text; });
+  if (S.atc && S.atc.length) {
+    DOCS.rq_atc = ['ATC compliance statement', () => applyEd('rq_atc', rqATC())]; DDESC.rq_atc = 'For "Additional Doc 1 (Requested in ATC)" on GeM';
+    DOCS.rq_atccert = ['ATC certificates list', () => applyEd('rq_atccert', rqATCcerts())]; DDESC.rq_atccert = 'Cover sheet for "Certificate (Requested in ATC)" on GeM';
+  }
 }
 
 // Details form for the required documents (saved with the business, so the next bid reuses them)
 function reqForm() {
   const l = reqList(); if (!l.some(r => r.fn)) return '';
   const r = RQD(), fys = lastFYs(), has = re => l.some(x => re.test(x.d.text));
-  const fy3 = (m, key) => `<div class="grid3">${fys.map(fy => `<label class="fld"><span>FY ${fy} (Rs.)</span><input inputmode="decimal" data-rq="${key}" data-rk="${fy}" value="${esc(m[fy] || '')}" placeholder="e.g. 2500000"></label>`).join('')}</div>`;
+  const fy3 = (m, key, bk) => `<div class="grid3">${fys.map(fy => `<div><label class="fld"><span>FY ${fy} (Rs.)</span><input inputmode="decimal" data-rq="${key}" data-rk="${fy}" value="${esc(m[fy] || '')}" placeholder="e.g. 2500000"></label><label class="fld"><span>Basis</span><select data-rq="${bk}" data-rk="${fy}">${['Audited', 'Unaudited', 'Provisional'].map(o => `<option${(r[bk][fy] || 'Audited') === o ? ' selected' : ''}>${o}</option>`).join('')}</select></label></div>`).join('')}</div>`;
   const oc = [['fy', 'FY', '2025-26'], ['buyer', 'Buyer organisation', 'e.g. Station HQ Bangalore'], ['no', 'Order no. & date', 'GEMC-… dt …'], ['items', 'Items supplied', 'Housekeeping items'], ['qty', 'Qty', '150'], ['value', 'Value (Rs.)', '45000'], ['done', 'Completed on', '15-03-2026']];
   const sec = (id, title, body, open) => `<details class="rqsec" id="rqs-${id}"${open ? ' open' : ''}><summary>${title}</summary><div class="rqb">${body}</div></details>`;
   const txt = (k, label) => `<label class="fld wide"><span>${label} <small class="muted">(leave empty to use the standard wording)</small></span><textarea rows="3" data-rq="txt" data-rk="${k}">${esc(r.txt[k] || '')}</textarea></label>`;
   return `<section class="card reqform"><h3>Fill the details for these documents</h3><p class="hint">What you type here goes straight into the documents above and is kept for your next bids. You can also change anything in the Word file after downloading.</p>
-  ${has(/turnover|balance sheet|\bCA\b/i) ? sec('to', 'Your turnover (last 3 years)', fy3(r.to, 'to') + txt('to', 'Wording of the turnover statement'), true) : ''}
-  ${has(/oem.{0,20}turnover/i) ? sec('oto', 'OEM turnover (last 3 years)', fy3(r.oto, 'oto') + `<p class="hint">OEM name and address come from Account → OEM details${S.p.oem ? ' (now: ' + esc(S.p.oem) + ')' : ''}.</p>`) : ''}
+  ${has(/turnover|balance sheet|\bCA\b/i) ? sec('to', 'Your turnover (last 3 years)', fy3(r.to, 'to', 'basis') + txt('to', 'Wording of the turnover certificate'), true) : ''}
+  ${has(/oem.{0,20}turnover/i) ? sec('oto', 'OEM turnover (last 3 years)', fy3(r.oto, 'oto', 'obasis') + `<label class="fld"><span>OEM GSTIN</span><input data-rq="root" data-rk="oemGst" value="${esc(r.oemGst || '')}"></label><p class="hint">OEM name and address come from Account → OEM details${S.p.oem ? ' (now: ' + esc(S.p.oem) + ')' : ''}.</p>`) : ''}
   ${has(/experience|past performance/i) ? sec('ord', 'Past government orders (experience and past performance)', `<div class="rqord">${r.orders.map((o, i) => `<div class="rqrow">${oc.map(([k, n, ph]) => `<label class="fld"><span>${n}</span><input data-rq="ord" data-ri="${i}" data-rk="${k}" value="${esc(o[k] || '')}" placeholder="${esc(ph)}"></label>`).join('')}<button class="iconbtn" data-rqdel="${i}" aria-label="Remove order ${i + 1}">${ic('x')}</button></div>`).join('') || '<p class="hint">No orders added yet. The tables print with empty rows to fill by hand.</p>'}</div>
-    <button class="btn sm" data-rqadd="1">${ic('plus')} Add order</button>${txt('exp', 'Wording of the experience certificate')}${txt('past', 'Wording of the past performance statement')}`) : ''}
+    <button class="btn sm" data-rqadd="1">${ic('plus')} Add order</button><label class="fld"><span>Years of experience you claim</span><input data-rq="root" data-rk="claim" value="${esc(r.claim || '')}" placeholder="e.g. 8 years, from 04/2018 to 12/2026"></label>${txt('exp', 'Wording of the experience certificate')}${txt('past', 'Wording of the past performance statement')}`) : ''}
   ${has(/\bCA\b|chartered accountant|balance sheet/i) ? sec('ca', 'Chartered Accountant details', `<div class="grid3">${[['firm', 'CA firm name'], ['frn', 'Firm registration no.'], ['name', 'CA name'], ['mno', 'Membership no.'], ['udin', 'UDIN'], ['place', 'Place']].map(([k, n]) => `<label class="fld"><span>${n}</span><input data-rq="ca" data-rk="${k}" value="${esc(r.ca[k] || '')}"></label>`).join('')}</div>`) : ''}
-  ${has(/boq|bill of quantit|compliance of .*specification/i) ? sec('boq', 'Brand you quote for each item', `<div class="grid3">${S.specs.map((s, i) => `<label class="fld"><span>${i + 1}. ${esc(s.name)}</span><input data-si="${i}" data-f="make" value="${esc(s.make || '')}" placeholder="Brand / make"></label>`).join('')}</div>${txt('boq', 'Wording of the BoQ compliance statement')}`) : ''}
+  ${has(/boq|bill of quantit|compliance of .*specification/i) ? sec('boq', 'Your offer for each BoQ item', `<div class="scroll"><table class="edtab boqt"><thead><tr><th>#</th><th>Item</th><th>Make</th><th>Model</th><th>Specification offered</th><th>Complied</th></tr></thead><tbody>${S.specs.map((s, i) => `<tr><td>${i + 1}</td><td>${esc(s.name)} <small class="muted">${esc(qtyOf(s).join(' '))}</small></td><td><input data-si="${i}" data-f="make" value="${esc(s.make || '')}" placeholder="Brand"></td><td><input data-si="${i}" data-f="model" value="${esc(s.model || '')}"></td><td><input data-si="${i}" data-f="offer" value="${esc(s.offer || '')}" placeholder="As per BoQ"></td><td><select data-si="${i}" data-f="ok">${['Yes', 'No'].map(o => `<option${(s.ok || 'Yes') === o ? ' selected' : ''}>${o}</option>`).join('')}</select></td></tr>`).join('')}</tbody></table></div>${txt('boq', 'Wording of the BoQ compliance sheet')}`) : ''}
+  ${S.atc && S.atc.length ? sec('atc', 'Your response to each ATC term (Additional Doc 1)', `<div class="scroll"><table class="edtab"><thead><tr><th>#</th><th>ATC term</th><th>Our response</th><th>Enclosure / page</th></tr></thead><tbody>${S.atc.map((x, i) => `<tr><td>${i + 1}</td><td class="atct">${esc(x.text)}</td><td><textarea rows="2" data-ai="${i}">${esc(x.a || 'Accepted')}</textarea></td><td><input data-aienc="${i}" value="${esc(x.enc || '')}" placeholder="e.g. Page 3"></td></tr>`).join('')}</tbody></table></div>`) : ''}
   </section>`;
 }
 document.addEventListener('input', e => {
-  const t = e.target, d = t.dataset; if (!d.rq) return;
+  const t = e.target, d = t.dataset;
+  if (d.aienc != null) { S.atc[+d.aienc].enc = t.value; save(); return; }
+  if (!d.rq) return;
   const r = RQD();
-  if (d.rq === 'ord') r.orders[+d.ri][d.rk] = t.value; else r[d.rq][d.rk] = t.value;
+  if (d.rq === 'ord') r.orders[+d.ri][d.rk] = t.value; else if (d.rq === 'root') r[d.rk] = t.value; else r[d.rq][d.rk] = t.value;
   saveProfileSoon(); VER++; clearTimeout(reqForm._t); reqForm._t = setTimeout(() => { if (drawer) renderDrawer(); }, 250);
 });
 document.addEventListener('click', e => {
@@ -2100,39 +2144,36 @@ document.addEventListener('click', e => {
   else if (a.dataset.rqdel) { r.orders.splice(+a.dataset.rqdel, 1); saveProfileSoon(); render(); setTimeout(() => { const el = $('rqs-ord'); if (el) el.open = true; }, 30); }
   else { const el = $('rqs-' + a.dataset.rqedit); if (el) { el.open = true; el.scrollIntoView({ behavior: 'smooth', block: 'start' }); el.querySelector('input,textarea')?.focus(); } }
 });
-const RQSEC = [[/\bCA\b|chartered accountant|balance sheet/i, 'ca'], [/oem.{0,20}turnover/i, 'oto'], [/turnover/i, 'to'], [/experience|past performance/i, 'ord'], [/boq|bill of quantit|compliance of .*specification/i, 'boq']];
+const RQSEC = [[/\bCA\b|chartered accountant|balance sheet/i, 'to'], [/oem.{0,20}turnover/i, 'oto'], [/turnover/i, 'to'], [/experience|past performance/i, 'ord'], [/boq|bill of quantit|compliance of .*specification/i, 'boq']];
 // ================= GeM UPLOAD FILES (v3.4) =================
 // One PDF per upload box on GeM's "Upload Documents" page, named the same way, each under 10 MB.
-function rqATC() {
-  return [lh(), refRow(), toBuyer(), { t: 'h', text: 'Compliance of Additional Terms & Conditions (ATC)' }, subj('Acceptance of buyer ATC'),
-    P(`We, M/s ${v(S.p.co)}, have read and understood all the Additional Terms & Conditions of the above bid and accept them without any deviation, as under:`),
-    { t: 'table', w: [8, 72, 20], head: ['S. No.', 'ATC clause', 'Our response'], rows: S.atc.map((a, i) => [a.n || i + 1, a.text, a.a || 'Accepted']) },
-    P('The certificates / documents asked for in the ATC are enclosed with this sheet.'), sign()];
-}
 const libOf = (...types) => LIB.filter(x => types.includes(x.type)).sort((a, b) => a.name.localeCompare(b.name));
 function gemSlots() {
-  const mse = !!(S.p.udyam || S.p.mseCat) && /yes/i.test(S.facts?.mseExempt || '');
+  docKeys();
+  const mse = mseRelax(), G = k => DOCS[k] ? [[DOCS[k][0], k]] : [];
   const slots = (S.docs || []).filter(d => d.src === 'GeM bid document').map(d => {
     const t = d.text; let gen = [], files = [];
-    if (/oem.{0,20}turnover/i.test(t)) { gen = [['OEM turnover certificate', rqOEMTurnover]]; files = libOf('oemto'); }
-    else if (/turnover/i.test(t)) { gen = [['Turnover statement', rqTurnover]]; files = libOf('bs', 'itr'); if (mse) files.push(...libOf('udyam')); }
-    else if (/past performance/i.test(t)) { gen = [['Past performance statement', rqPast]]; files = libOf('exp'); }
-    else if (/experience/i.test(t)) { gen = [['Experience certificate', rqExperience]]; files = libOf('exp'); if (mse) files.push(...libOf('udyam')); }
-    else if (/boq|bill of quantit|compliance of .*specification|technical/i.test(t)) { gen = [['BoQ compliance statement', rqBoQ]]; files = libOf('brochure'); }
-    else { const ty = guessType(t); files = ty !== 'other' ? libOf(ty) : []; if (!OWNDOC.test(t)) gen = [[t, () => rqDeclaration(t)]]; }
+    const r = RQ.find(x => x[0].test(t));
+    if (r) gen = G(rqKey(r[1]));
+    if (/oem.{0,20}turnover/i.test(t)) { files = libOf('oemto'); if (files.length) gen = []; }
+    else if (/turnover|balance sheet|\bCA\b/i.test(t)) { files = libOf('bs', 'itr'); if (files.length) gen = []; if (mse) files.push(...libOf('udyam')); }
+    else if (/past performance/i.test(t)) files = libOf('exp');
+    else if (/experience/i.test(t)) { files = libOf('exp'); if (mse) files.push(...libOf('udyam')); }
+    else if (/boq|bill of quantit|compliance of .*specification|technical/i.test(t)) files = libOf('brochure');
+    else if (!r) { const ty = guessType(t); files = ty !== 'other' ? libOf(ty) : []; if (!OWNDOC.test(t)) gen = G(rqKey(t.replace(/\s*\(.*$/, '').slice(0, 60))); }
     return { name: t, gen, files };
   });
   if (S.atc && S.atc.length) {
     const certTypes = [...new Set((S.docs || []).filter(d => d.src !== 'GeM bid document' && OWNDOC.test(d.text)).map(d => guessType(d.text)).filter(x => x !== 'other'))];
-    slots.push({ name: 'Certificate (Requested in ATC)', gen: [['ATC compliance', rqATC]], files: libOf(...certTypes), need: certTypes.map(libName) });
-    slots.push({ name: 'Additional Doc 1 (Requested in ATC)', gen: [['Covering letter', mLetter], ...(UND.some(u => S.und[u.k]?.on) ? [['Undertakings', () => mUnd()]] : [])], files: libOf('oemauth') });
+    slots.push({ name: 'Certificate (Requested in ATC)', gen: G('rq_atccert'), files: libOf(...certTypes), need: certTypes.map(libName) });
+    slots.push({ name: 'Additional Doc 1 (Requested in ATC)', gen: G('rq_atc'), files: libOf('oemauth') });
   }
   return slots;
 }
 async function slotPdf(sl) {
   await lib('out'); await lib('pdflib'); const PDFLib = window.PDFLib, out = await PDFLib.PDFDocument.create();
   const add = async b => { const d = await PDFLib.PDFDocument.load(b, { ignoreEncryption: true }); (await out.copyPages(d, d.getPageIndices())).forEach(p => out.addPage(p)); };
-  for (const [, fn] of sl.gen) await add(new Uint8Array(await toPDF(fn()).arrayBuffer()));
+  for (const [, k] of sl.gen) await add(new Uint8Array(await toPDF(DOCS[k][1]()).arrayBuffer()));
   for (const it of sl.files) { try { await add(await fileToPdfBytes(it, PDFLib)); } catch (e) { throw new Error(`could not read “${it.name}” (${e.message})`); } }
   return await out.save();
 }
@@ -2161,12 +2202,52 @@ function slotsCard() {
     <span class="row">${miss.length || !parts.length ? `<button class="btn sm" data-go="library">${ic('up')} Library</button>` : ''}<button class="btn sm pri" data-slot="${i}"${parts.length ? '' : ' disabled'}>${ic('pdf')} PDF</button></span></li>`; }).join('')}</ol></section>`;
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-slot],[data-slotall]'); if (!b) return; b.dataset.slotall ? dlSlot(0, true) : dlSlot(+b.dataset.slot); });
+// ================= EDIT ANY DOCUMENT (v3.5) =================
+// Your changes to a document's sentences and table cells are kept with the bid and used in Word, PDF and the GeM upload files.
+const EDT = { p: 1, h: 1, h2: 1, sub: 1 };
+function applyEd(k, blocks) {
+  const ed = S.ed && S.ed[k]; if (!ed) return blocks;
+  return blocks.map((b, i) => {
+    const e = ed[i]; if (!e || e.t !== b.t) return b;
+    if (EDT[b.t] && e.text != null) return { ...b, text: e.text };
+    if (b.t === 'table' && e.cells) return { ...b, head: b.head.map((x, c) => e.cells['h,' + c] ?? x), rows: b.rows.map((r, ri) => r.map((x, c) => e.cells[ri + ',' + c] ?? x)) };
+    if (b.t === 'list' && e.items) return { ...b, items: b.items.map((x, j) => e.items[j] ?? x) };
+    return b;
+  });
+}
+let edMode = false;
+const FIXN = { lh: 'Letterhead (change it in Account → Letterhead)', sign: 'Signature block (name and designation come from Account)', row: 'Reference / date line', break: 'New page', sigimg: 'Signature image' };
+function edHTML(k) {
+  const bl = DOCS[k][1]();
+  return `<div class="edbox"><div class="edtop"><b>Editing: ${esc(DOCS[k][0])}</b><span>Change any text below. Changes are saved and used in Word, PDF and the GeM upload files.</span><button class="btn sm" data-edreset="${k}">Reset to standard text</button></div>
+  ${bl.map((b, i) => {
+    if (EDT[b.t]) return `<label class="edp ${b.t}"><span>${b.t === 'p' ? 'Paragraph' : b.t === 'sub' ? 'Note' : 'Heading'}</span><textarea data-ed="${i}" data-et="${b.t}" rows="${Math.min(10, Math.max(b.t === 'p' ? 2 : 1, Math.ceil(String(b.text).length / 95) + (String(b.text).match(/\n/g) || []).length))}">${esc(b.text)}</textarea></label>`;
+    if (b.t === 'table') return `<div class="scroll"><table class="edtab"><thead><tr>${b.head.map((x, c) => `<th><input data-ed="${i}" data-et="table" data-er="h" data-ec="${c}" value="${esc(x)}"></th>`).join('')}</tr></thead><tbody>${b.rows.map((r, ri) => `<tr>${r.map((x, c) => `<td><textarea rows="1" data-ed="${i}" data-et="table" data-er="${ri}" data-ec="${c}">${esc(x)}</textarea></td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+    if (b.t === 'list') return `<div class="edp"><span>List</span>${b.items.map((x, j) => `<textarea rows="1" data-ed="${i}" data-et="list" data-ej="${j}">${esc(x)}</textarea>`).join('')}</div>`;
+    return `<div class="edfix">${esc(FIXN[b.t] || b.t)}</div>`;
+  }).join('')}</div>`;
+}
+document.addEventListener('input', e => {
+  const t = e.target, d = t.dataset; if (d.ed == null || !drawer) return;
+  S.ed = S.ed || {}; const ed = S.ed[drawer] = S.ed[drawer] || {}, i = +d.ed, x = ed[i] = ed[i] || { t: d.et };
+  if (d.et === 'table') (x.cells = x.cells || {})[(d.er === 'h' ? 'h' : d.er) + ',' + d.ec] = t.value;
+  else if (d.et === 'list') (x.items = x.items || {})[d.ej] = t.value;
+  else x.text = t.value;
+  if (t.tagName === 'TEXTAREA' && d.et === 'table') { t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; }
+  clearTimeout(edHTML._t); edHTML._t = setTimeout(() => { save(); const bl = blanksIn(drawer); $('dinfo').innerHTML = bl ? `<span class="tag red">${bl} blank${bl > 1 ? 's' : ''} to fill</span>` : '<span class="tag green">No blanks</span>'; }, 400);
+});
+document.addEventListener('click', e => {
+  const b = e.target.closest('#dedit,[data-edreset],[data-editdoc]'); if (!b) return;
+  if (b.dataset.editdoc) { drawer = b.dataset.editdoc; edMode = true; renderDrawer(); return; }
+  if (b.dataset.edreset) { if (!confirm('Remove your changes to this document and go back to the standard text?')) return; if (S.ed) delete S.ed[b.dataset.edreset]; save(); renderDrawer(); return; }
+  edMode = !edMode; renderDrawer();
+});
 function reqCard() {
   const l = reqList(); if (!l.length) return '';
   return `<section class="card reqcard"><h3>Documents this bid asks for <span class="cnt">${l.length}</span></h3>
-  <ol class="reqlist">${l.map(r => { const k = r.fn ? Object.keys(DOCS).find(x => x.startsWith('rq') && DOCS[x][0] === r.title) : null; const have = r.own && LIB.some(x => x.type === r.own);
+  <ol class="reqlist">${l.map(r => { const k = r.fn ? rqKey(r.title) : null; const have = r.own && LIB.some(x => x.type === r.own);
     return `<li><div><b>${esc(r.d.text)}</b><small>${r.fn ? 'We made it for you: ' + esc(r.title) : have ? 'Upload your own copy · found in your Library' : 'Upload your own copy (scan of your certificate)'}</small></div>
-    <span class="row">${k && RQSEC.find(x => x[0].test(r.d.text)) ? `<button class="btn sm" data-rqedit="${RQSEC.find(x => x[0].test(r.d.text))[1]}">${ic('lh')} Fill details</button>` : ''}${k ? `<button class="btn sm" data-preview="${k}">${ic('eye')} Preview</button><button class="btn sm" data-dl="${k}" data-fmt="docx">Word</button><button class="btn sm" data-dl="${k}" data-fmt="pdf">PDF</button>` : `<button class="btn sm" data-go="library">${have ? 'Open Library' : 'Add to Library'}</button>`}</span></li>`; }).join('')}</ol></section>${reqForm()}`;
+    <span class="row">${k && RQSEC.find(x => x[0].test(r.d.text)) ? `<button class="btn sm" data-rqedit="${RQSEC.find(x => x[0].test(r.d.text))[1]}">${ic('lh')} Fill details</button>` : ''}${k ? `<button class="btn sm" data-editdoc="${k}">${ic('lh')} Edit</button><button class="btn sm" data-preview="${k}">${ic('eye')} Preview</button><button class="btn sm" data-dl="${k}" data-fmt="docx">Word</button><button class="btn sm" data-dl="${k}" data-fmt="pdf">PDF</button>` : `<button class="btn sm" data-go="library">${have ? 'Open Library' : 'Add to Library'}</button>`}</span></li>`; }).join('')}</ol></section>${reqForm()}`;
 }
 function vDocs() {
   if (!hasBid()) return `<div class="empty big card">${ic('docs', 'big')}<h3>No bid loaded</h3><p>Upload a bid to generate its documents.</p><label class="btn pri" for="file">${ic('up')} Upload bid PDF</label></div>`;
@@ -2179,7 +2260,7 @@ function vDocs() {
     <div class="dthumb" data-preview="${k}" role="button" tabindex="0" aria-label="Preview ${esc(DOCS[k][0])}"><div class="mini">${(() => { const bl = DOCS[k][1](), j = bl.findIndex(x => x.t === 'break'); return toHTML(j < 0 ? bl : bl.slice(0, j)); })()}</div></div>
     <div class="dbody"><div class="dt-h"><b>${esc(DOCS[k][0])}</b>${bl ? `<span class="tag red">${bl} blank${bl > 1 ? 's' : ''}</span>` : '<span class="tag green">Ready</span>'}</div>
     <p>${esc(DDESC[k])}${info[k] ? ' <span class="muted">' + esc(info[k]) + '</span>' : ''}</p>
-    <div class="row"><button class="btn sm" data-preview="${k}">${ic('eye')} Preview</button><button class="btn sm" data-dl="${k}" data-fmt="docx">${ic('word')} Word</button><button class="btn sm" data-dl="${k}" data-fmt="pdf">${ic('pdf')} PDF</button></div></div></article>`; }).join('')}</div>`;
+    <div class="row">${k !== 'fmts' ? `<button class="btn sm" data-editdoc="${k}">${ic('lh')} Edit</button>` : ''}<button class="btn sm" data-preview="${k}">${ic('eye')} Preview</button><button class="btn sm" data-dl="${k}" data-fmt="docx">${ic('word')} Word</button><button class="btn sm" data-dl="${k}" data-fmt="pdf">${ic('pdf')} PDF</button></div></div></article>`; }).join('')}</div>`;
 }
 
 // ---- letterhead ----
@@ -2263,7 +2344,9 @@ function renderDrawer() {
   $('dtabs').innerHTML = docKeys().map(k => `<button class="${k === drawer ? 'on' : ''}" data-preview="${k}">${esc(DOCS[k][0])}</button>`).join('');
   $('dinfo').innerHTML = bl ? `<span class="tag red">${bl} blank${bl > 1 ? 's' : ''} to fill</span>` : '<span class="tag green">No blanks</span>';
   $('dword').dataset.dl = drawer; $('dpdf').dataset.dl = drawer;
-  $('dpaper').innerHTML = toHTML(DOCS[drawer][1]());
+  let eb = $('dedit'); if (!eb) { eb = document.createElement('button'); eb.id = 'dedit'; eb.className = 'btn sm'; $('dword').before(eb); }
+  eb.hidden = drawer === 'fmts'; eb.innerHTML = edMode ? `${ic('eye')} Done editing` : `${ic('lh')} Edit`; eb.classList.toggle('pri', edMode);
+  $('dpaper').innerHTML = edMode && drawer !== 'fmts' ? edHTML(drawer) : toHTML(DOCS[drawer][1]());
 }
 function refreshLive() {
   if (String(drawer).startsWith('file:')) drawer = drawer;
@@ -2337,7 +2420,7 @@ document.addEventListener('keydown', e => {
 });
 document.addEventListener('click', e => {
   if (e.target.id === 'drawerbg') { drawer = null; return renderDrawer(); }
-  const th = e.target.closest('.dthumb'); if (th) { drawer = th.dataset.preview; return renderDrawer(); }
+  const th = e.target.closest('.dthumb'); if (th) { drawer = th.dataset.preview; edMode = false; return renderDrawer(); }
   const t = e.target.closest('button'); if (!t) return;
   const d = t.dataset;
   if (d.go && d.atab2) { S.atab = d.atab2; go(d.go); }
@@ -2366,7 +2449,7 @@ document.addEventListener('click', e => {
   else if (t.id === 'aibtn') runAI(!S.raw?.length || S.raw.reduce((a, p) => a + p.length, 0) < 15);
   else if (t.id === 'diag') { const rep = `GeM Bid Docs ${APP_VERSION} (${APP ? 'Android' : 'web'})\n${navigator.userAgent}\nLibrary: ${LIB.length}, bids: ${bidsGet().length}\n${ERRLOG.join('\n') || 'No errors recorded.'}`; navigator.clipboard?.writeText(rep).then(() => status('Diagnostic report copied.')).catch(() => status('Could not copy. ' + rep.slice(0, 200), true)); }
   else if (d.step) { S.step = d.step; rerenderStep(); document.querySelector('.stepper')?.scrollIntoView({ block: 'nearest' }); save(); }
-  else if (d.preview) { drawer = d.preview; renderDrawer(); }
+  else if (d.preview) { if (!t.closest('#dtabs')) edMode = false; drawer = d.preview; renderDrawer(); }
   else if (t.id === 'dclose') { drawer = null; renderDrawer(); }
   else if (d.sf) { specF = d.sf; t.parentNode.querySelectorAll('button').forEach(b => b.classList.toggle('on', b === t)); specFilter(); }
   else if (d.dseg != null) { S.docs[d.dseg].st = d.v; t.parentNode.querySelectorAll('button').forEach(b => b.classList.toggle('on', b === t)); const yes = S.docs.filter(x => x.st === 'Yes').length; const pb = document.querySelector('.prog div'); if (pb) pb.style.width = yes / S.docs.length * 100 + '%'; const h = document.querySelector('.prog + .hint'); if (h) h.textContent = `${yes} of ${S.docs.length} marked as submitted`; soon(); }
@@ -2520,7 +2603,7 @@ function saveProfileSoon() {
 }
 
 // ================= FEATURES (v1.4) =================
-const APP_VERSION = '3.4';
+const APP_VERSION = '3.5';
 // ---------- diagnostics ----------
 const ERRLOG = [];
 addEventListener('error', e => { ERRLOG.push(new Date().toISOString() + ' ' + (e.message || 'error') + ' @' + (e.lineno || '')); if (ERRLOG.length > 30) ERRLOG.shift(); });
