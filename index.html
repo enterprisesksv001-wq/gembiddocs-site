@@ -347,6 +347,10 @@ textarea{resize:vertical;line-height:1.45}
 
 <style>
 /* documents */
+.reqcard{padding:18px 20px;margin-bottom:18px}.reqcard h3{margin:0 0 10px;font-size:16px}
+.reqlist{margin:0;padding:0;list-style:none;counter-reset:rq}.reqlist li{counter-increment:rq;display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.reqlist li:first-child{border-top:0}.reqlist li>div{flex:1 1 280px;min-width:0}.reqlist li>div::before{content:counter(rq) ". ";font-weight:700;color:var(--acc)}
+.reqlist b{font-weight:600}.reqlist small{display:block;color:var(--muted);margin-top:2px}
 .allbar{display:flex;flex-wrap:wrap;gap:14px;justify-content:space-between;align-items:center;padding:18px 20px;margin-bottom:18px;background:var(--nav);color:var(--navink);border:1px solid var(--navline)}
 .allbar b{font:700 20px "Inter Tight",sans-serif;display:block}.allbar span{color:var(--navmute);font-size:14px}
 .dgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:16px}
@@ -1302,7 +1306,7 @@ function mFormats() {
   return out;
 }
 const DOCS = { letter: ['Covering letter', mLetter], checklist: ['Document checklist', mChecklist], und: ['Undertakings', () => mUnd()], comp: ['Technical compliance', mCompliance], fmts: ['Buyer formats', mFormats] };
-const docKeys = () => Object.keys(DOCS).filter(k => k !== 'fmts' || (S.fmts && S.fmts.length));
+const docKeys = () => { if (typeof syncReqDocs === 'function') syncReqDocs(); const ks = Object.keys(DOCS).filter(k => k !== 'fmts' || (S.fmts && S.fmts.length)); return [...ks.filter(k => k.startsWith('rq')), ...ks.filter(k => !k.startsWith('rq'))]; };
 
 // ---------- HTML preview ----------
 const hl = s => esc(s).replace(/_{6,}/g, m => `<span class="blank">${m}</span>`).replace(/\n/g, '<br>');
@@ -1775,7 +1779,7 @@ async function handleFiles(files) {
       return status('This looks like a scanned PDF with no text. Deep AI analysis can read it' + (APP ? ' once you add your API key in Account → Settings' : ' if you turn it on in Account → Settings') + ', or paste the bid text on Home.', true, true);
     }
     const info = S.readInfo; applyParse(r, files.map(f => f.name).join(', ')); S.raw = pages; S.readInfo = info;
-    S.sample = false; S.view = 'bid'; S.step = 'check'; drawer = null; render(); save();
+    S.sample = false; S.view = 'docs'; S.step = 'details'; drawer = null; render(); save();
     status(`Quick read: ${pages.length} pages in ${(info.ms / 1000).toFixed(1)} s.${aiOn() && (!OWNKEY || cfg().aikey) ? ' Starting the deep analysis…' : ''}`);
     if (aiOn() && (!OWNKEY || cfg().aikey)) setTimeout(() => runAI(false), 300);
   } catch (e) { busy(null); status('Could not read this PDF: ' + e.message, true); }
@@ -1877,7 +1881,7 @@ function vHome() {
   <div class="steps4">${steps.map(([go, n, t, sub, done, extra]) => `<button class="stepc${done ? ' done' : ''}" data-go="${go}"><span class="sn">${done ? ic('check') : n}</span><span class="st"><b>${t}</b><small>${esc(sub)}</small></span>${extra}${ic('arrow', 'go')}</button>`).join('')}</div>
   ${hasBid() ? `<h3 class="sec">Current bid</h3><div class="card bidcard">
     <div class="bc-h"><div><b>${esc(bidTitle())}</b><small>${S.sample ? 'Example bid' : esc(S.src)}${S.bidId ? ' · saved' : ''}</small></div>
-    <div class="row"><button class="btn" data-gostep="check">${(() => { const A = analyse(), x = [...A.elig, ...A.ready], b = x.filter(i => i.lvl === 'bad').length, w = x.filter(i => i.lvl === 'warn').length; return b ? `<span class="dot red"></span>${b} problem${b > 1 ? 's' : ''}` : w ? `<span class="dot amber"></span>${w} to check` : 'Analysis'; })()}</button><button class="btn" data-go="bid">Review bid</button><button class="btn pri" data-go="docs">Get documents ${ic('arrow')}</button></div></div>
+    <div class="row"><button class="btn" data-go="bid">Review bid</button><button class="btn pri" data-go="docs">Get documents ${ic('arrow')}</button></div></div>
     <div class="kpis">${[[st.specs, 'spec clauses'], [st.docs, 'documents to upload'], [st.atc, 'ATC clauses'], [st.und, 'undertakings'], ...(st.f ? [[st.f, 'buyer formats']] : [])].map(([n, t]) => `<div><b>${n}</b><span>${t}</span></div>`).join('')}</div></div>` : ''}
   <h3 class="sec">Saved bids <span class="cnt">${l.length}</span></h3>
   ${l.length ? `<ul class="bids card">${l.map(x => `<li class="${x.id === S.bidId ? 'cur' : ''}"><div><b>${esc(x.title)}</b><small>${esc(new Date(x.at).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }))}${x.id === S.bidId ? ' · open now' : ''}</small></div>
@@ -1886,7 +1890,7 @@ function vHome() {
 
 // ---- bid steps ----
 function bidSteps() {
-  return [['details', 'Details', '', 'letter'], ['check', 'Analysis', '', 'checklist'], ['specs', 'Specifications', S.specs.reduce((a, s) => a + s.cl.length, 0), 'comp'], ['checklist', 'Checklist', S.docs.length, 'checklist'],
+  return [['details', 'Details', '', 'letter'], ['specs', 'Specifications', S.specs.reduce((a, s) => a + s.cl.length, 0), 'comp'], ['checklist', 'Checklist', S.docs.length, 'checklist'],
     ['und', 'Undertakings', UND.filter(u => S.und[u.k]?.on).length, 'und'], ...(S.fmts?.length ? [['fmts', 'Buyer formats', S.fmts.filter(f => f.on).length, 'fmts']] : [])];
 }
 const SVIEW = { check: () => vCheck(), details: () => edBid(), specs: () => edSpecs(), checklist: () => edChecklist(), und: () => edUnd(), fmts: () => edFormats() };
@@ -1969,11 +1973,102 @@ function edFormats() {
 
 // ---- documents ----
 const DDESC = { letter: 'Bid submission letter to the buyer, with EMD details and enclosures.', checklist: 'Every document the bid asks for, marked Yes / No with page numbers.', und: 'Each selected undertaking on its own page.', comp: 'Every specification and ATC clause with your compliance.', fmts: "The buyer's own formats, filled in." };
+// ================= REQUIRED DOCUMENTS (v3.2) =================
+// One ready format per document the bid asks for. Things only you can supply (ISO, GST, Udyam…) are marked "upload your own".
+const lastFYs = () => { const d = new Date(), y = d.getMonth() >= 3 ? d.getFullYear() : d.getFullYear() - 1; return [y - 3, y - 2, y - 1].map(a => `${a}-${String(a + 1).slice(2)}`); };
+const bidQtyNum = () => { const q = parseFloat(String(S.facts?.qty || '').replace(/,/g, '')); if (q) return q; const t = S.specs.reduce((a, s) => a + (parseFloat((s.cl.find(c => /^Quantity:/i.test(c.text)) || {}).text?.replace(/[^\d.]/g, '')) || 0), 0); return t || 0; };
+const subj = what => P(`Subject: ${what} – GeM Bid No. ${v(S.b.bidNo)}`, true);
+const certHead = t => [lh(), refRow(), toBuyer(), { t: 'h', text: t }, subj(t)];
+function rqExperience() {
+  const p = S.p, yrs = S.facts?.experience || '';
+  return [...certHead('Experience certificate'),
+    P(`We, M/s ${v(p.co)}${p.gemId ? ` (GeM Seller ID: ${p.gemId})` : ''}, hereby certify that we have been in the business of supply of ${v(S.b.items)} and similar products since ${v(p.inception)}${yrs ? `, which meets the experience of ${yrs.replace(/\s*\(s\)/i, 's').replace(/Years?s/i, 'years')} asked for in the bid` : ''}.`),
+    P('Details of regular supply of same / similar category products to Central / State Government organisations, PSUs or public listed companies in the last three financial years:'),
+    { t: 'table', w: [7, 12, 27, 20, 20, 14], head: ['S. No.', 'Financial year', 'Buyer organisation', 'Contract / order no. & date', 'Items supplied', 'Value (Rs.)'], rows: lastFYs().map((fy, i) => [i + 1, fy, '', '', '', '']) },
+    P('Copies of the contracts / supply orders and invoices for each year are enclosed.'),
+    P('We certify that the above information is true and correct. If any of it is found to be false, our bid may be rejected and action taken as per GeM terms.'), sign()];
+}
+function rqPast() {
+  const p = S.p, pc = parseFloat(String(S.facts?.pastPerf || '').replace(/[^\d.]/g, '')) || 0, q = bidQtyNum(), need = pc && q ? Math.ceil(q * pc / 100) : 0;
+  return [...certHead('Past performance statement'),
+    P(`We, M/s ${v(p.co)}, certify that we${p.oem && p.oem !== p.co ? ` / our OEM M/s ${p.oem}` : ''} have supplied same or similar category products to Central / State Government organisations / PSUs / public listed companies in at least one of the last three financial years (${lastFYs().join(', ')}), as under${need ? `. Required: ${pc}% of bid quantity (${q}) = ${need} units in one financial year` : ''}.`),
+    { t: 'table', w: [6, 22, 18, 22, 10, 12, 10], head: ['S. No.', 'Buyer organisation & address', 'Contract / order no. & date', 'Items supplied', 'Qty', 'Value (Rs.)', 'Date of completion'], rows: [1, 2, 3, 4, 5].map(i => [i, '', '', '', '', '', '']) },
+    P('Copies of the above contracts / orders along with invoices and proof of delivery are enclosed.'),
+    P('We certify that the above information is true. We understand that the bid is liable to be rejected if any of it is found to be false.'), sign()];
+}
+function rqTurnover() {
+  const p = S.p, req = S.facts?.turnover;
+  return [...certHead('Annual turnover statement'),
+    P(`We, M/s ${v(p.co)}${p.pan ? ` (PAN: ${p.pan})` : ''}${p.gst ? `, GSTIN ${p.gst}` : ''}, hereby declare our annual turnover for the last three financial years as under${req ? ` (required in the bid: ${req})` : ''}:`),
+    { t: 'table', w: [10, 40, 50], head: ['S. No.', 'Financial year', 'Turnover (Rs.)'], rows: lastFYs().map((fy, i) => [i + 1, fy, '']).concat([['', 'Average annual turnover', '']]) },
+    P('Audited balance sheets / CA certificate for the above years are enclosed.'), sign()];
+}
+function rqCA() {
+  const p = S.p;
+  return [{ t: 'sub', text: "(To be given on the Chartered Accountant's letterhead)" }, refRow(), { t: 'h', text: 'Certificate of annual turnover' },
+    P('TO WHOMSOEVER IT MAY CONCERN', true),
+    P(`This is to certify that the annual turnover of M/s ${v(p.co)}, ${v(addr1())}${p.pan ? `, PAN ${p.pan}` : ''}${p.gst ? `, GSTIN ${p.gst}` : ''}, as per the audited financial statements for the last three financial years is as under:`),
+    { t: 'table', w: [10, 40, 50], head: ['S. No.', 'Financial year', 'Turnover (Rs.)'], rows: lastFYs().map((fy, i) => [i + 1, fy, '']).concat([['', 'Average annual turnover', '']]) },
+    P(`This certificate is issued at the request of the firm for submission against GeM Bid No. ${v(S.b.bidNo)}.`),
+    P('For ____________________ Chartered Accountants\nFirm Registration No.: ____________\n\n\n(Signature & seal)\nName: ____________________\nMembership No.: ____________\nUDIN: ____________________\nPlace: ____________   Date: ____________')];
+}
+function rqOEMTurnover() {
+  const p = S.p, req = S.facts?.oemTurnover;
+  return [lh(true), refRow(), toBuyer(), { t: 'h', text: 'OEM annual turnover certificate' }, subj('OEM annual turnover'),
+    P(`We, M/s ${v(p.oem || p.co)}${p.oemAddr ? ', ' + p.oemAddr.replace(/\s*\n\s*/g, ', ') : ''}, the Original Equipment Manufacturer (OEM) of the products offered by M/s ${v(p.co)} in the above bid, hereby certify our annual turnover for the last three financial years${req ? ` (required in the bid: ${req})` : ''}:`),
+    { t: 'table', w: [10, 40, 50], head: ['S. No.', 'Financial year', 'Turnover (Rs.)'], rows: lastFYs().map((fy, i) => [i + 1, fy, '']).concat([['', 'Average annual turnover', '']]) },
+    P('Certified by our Chartered Accountant (name, membership no. and UDIN): ______________________________'),
+    P('Audited balance sheets / CA certificate are enclosed.'), sign(true)];
+}
+function rqBoQ() {
+  const rows = S.specs.map((s, i) => { const q = (s.cl.find(c => /^Quantity:/i.test(c.text)) || {}).text || ''; return [i + 1, s.name, q.replace(/^Quantity:\s*/i, ''), s.make || '', 'Complied']; });
+  return [...certHead('Compliance of BoQ specification'),
+    P(`We, M/s ${v(S.p.co)}, confirm that the items offered by us comply in full with the BoQ / specifications of the above bid, as under:`),
+    { t: 'table', w: [8, 40, 14, 22, 16], head: ['S. No.', 'Item (as per BoQ)', 'Quantity', 'Offered brand / make', 'Compliance'], rows },
+    P('Supporting documents (brochure / catalogue / test reports of the offered products) are enclosed.'),
+    P('We confirm there is no deviation from the BoQ specifications.'), sign()];
+}
+function rqDeclaration(name) {
+  return [...certHead(name),
+    P(`We, M/s ${v(S.p.co)}, hereby confirm and undertake the following in respect of "${name}" as asked in the above bid:`),
+    P('______________________________________________________________________________\n______________________________________________________________________________'),
+    P('Supporting documents are enclosed.'), sign()];
+}
+const RQ = [
+  [/\bCA\b|chartered accountant|balance sheet/i, 'CA turnover certificate (format)', rqCA],
+  [/oem.{0,20}turnover/i, 'OEM turnover certificate', rqOEMTurnover],
+  [/turnover/i, 'Turnover statement', rqTurnover],
+  [/past performance/i, 'Past performance statement', rqPast],
+  [/experience/i, 'Experience certificate', rqExperience],
+  [/boq|bill of quantit|compliance of .*specification|technical compliance/i, 'BoQ compliance statement', rqBoQ],
+];
+// Documents only you have: certificates, registrations, licences, brochures, invoices.
+const OWNDOC = /\biso\b|\bbis\b|certificate of (registration|incorporation)|\bgst\b|\bpan\b|udyam|msme|nsic|licen[cs]e|cancel+ed cheque|brochure|catalog|test report|\bitr\b|income tax return|power of attorney|registration certificate|dpiit|startup|\bce\b|fssai|nabl|purchase order copies|invoice copies/i;
+function reqList() {
+  return (S.docs || []).filter(d => (d.text || '').trim()).map(d => {
+    const r = RQ.find(x => x[0].test(d.text));
+    if (r) return { d, title: r[1], fn: r[2] };
+    if (OWNDOC.test(d.text)) return { d, own: guessType(d.text) };
+    return { d, title: d.text.replace(/\s*\(.*$/, '').slice(0, 60), fn: () => rqDeclaration(d.text) };
+  });
+}
+function syncReqDocs() {
+  Object.keys(DOCS).filter(k => k.startsWith('rq')).forEach(k => { delete DOCS[k]; delete DDESC[k]; });
+  const seen = new Set();
+  reqList().forEach((r, i) => { if (!r.fn || seen.has(r.title)) return; seen.add(r.title); DOCS['rq' + i] = [r.title, r.fn]; DDESC['rq' + i] = 'Asked in the bid: ' + r.d.text; });
+}
+function reqCard() {
+  const l = reqList(); if (!l.length) return '';
+  return `<section class="card reqcard"><h3>Documents this bid asks for <span class="cnt">${l.length}</span></h3>
+  <ol class="reqlist">${l.map(r => { const k = r.fn ? Object.keys(DOCS).find(x => x.startsWith('rq') && DOCS[x][0] === r.title) : null; const have = r.own && LIB.some(x => x.type === r.own);
+    return `<li><div><b>${esc(r.d.text)}</b><small>${r.fn ? 'We made it for you: ' + esc(r.title) : have ? 'Upload your own copy · found in your Library' : 'Upload your own copy (scan of your certificate)'}</small></div>
+    <span class="row">${k ? `<button class="btn sm" data-preview="${k}">${ic('eye')} Preview</button><button class="btn sm" data-dl="${k}" data-fmt="docx">Word</button><button class="btn sm" data-dl="${k}" data-fmt="pdf">PDF</button>` : `<button class="btn sm" data-go="library">${have ? 'Open Library' : 'Add to Library'}</button>`}</span></li>`; }).join('')}</ol></section>`;
+}
 function vDocs() {
   if (!hasBid()) return `<div class="empty big card">${ic('docs', 'big')}<h3>No bid loaded</h3><p>Upload a bid to generate its documents.</p><label class="btn pri" for="file">${ic('up')} Upload bid PDF</label></div>`;
   const ks = docKeys();
   const info = { letter: '', checklist: `${S.docs.length} documents`, und: `${UND.filter(u => S.und[u.k]?.on).length} undertakings`, comp: `${S.specs.reduce((a, s) => a + s.cl.length, 0)} clauses · ${S.atc.length} ATC`, fmts: `${(S.fmts || []).filter(f => f.on).length} formats` };
-  return `<section class="card allbar"><div><b>Download everything</b><span>Word and PDF of every document, in one ZIP file${S.fmts?.length ? ', with each buyer format as its own file' : ''}.</span></div><button class="btn pri lg" data-dl="all">${ic('zip')} Download all (ZIP)</button></section>
+  return `${reqCard()}<section class="card allbar"><div><b>Download everything</b><span>Word and PDF of every document, in one ZIP file${S.fmts?.length ? ', with each buyer format as its own file' : ''}.</span></div><button class="btn pri lg" data-dl="all">${ic('zip')} Download all (ZIP)</button></section>
   ${combinedCard()}
   ${S.p.co ? '' : `<button class="note" data-go="account">${ic('account')} Your firm name is empty, so documents show blanks. Fill in your account ${ic('arrow')}</button>`}
   <div class="dgrid">${ks.map(k => { const bl = blanksIn(k); return `<article class="card dcard">
@@ -2321,7 +2416,7 @@ function saveProfileSoon() {
 }
 
 // ================= FEATURES (v1.4) =================
-const APP_VERSION = '3.1';
+const APP_VERSION = '3.2';
 // ---------- diagnostics ----------
 const ERRLOG = [];
 addEventListener('error', e => { ERRLOG.push(new Date().toISOString() + ' ' + (e.message || 'error') + ' @' + (e.lineno || '')); if (ERRLOG.length > 30) ERRLOG.shift(); });
@@ -3018,7 +3113,7 @@ async function runAI(useImages) {
     const out = await aiCall(prompt, imgs, aiAbort.signal);
     if (!out || typeof out !== 'object') throw new Error('the AI reply was not readable');
     S.ai = mergeAI(out); S.ai.secs = Math.round((Date.now() - t0) / 1000); S.ai.images = !!useImages; S.aiError = '';
-    S.sample = false; S.view = 'bid'; S.step = 'check'; save(); render();
+    S.sample = false; save(); render();
     status(`Deep analysis done in ${S.ai.secs} s.${S.ai.conflicts.length ? ` ${S.ai.conflicts.length} value${S.ai.conflicts.length > 1 ? 's' : ''} need your choice.` : ''}`);
   } catch (e) {
     if (e && (e.name === 'AbortError' || /abort/i.test(e.message || ''))) status('Deep analysis cancelled. The quick results are still here.');
@@ -3306,7 +3401,7 @@ function vCheck() {
 // ---------- samples ----------
 function loadSample(k, boot) {
   const [pages, name] = SAMPLES[k];
-  applyParse(parseBid(pages), name); S.sample = true; S.view = boot ? 'home' : 'bid'; S.step = boot ? 'details' : 'check';
+  applyParse(parseBid(pages), name); S.sample = true; S.view = boot ? 'home' : 'bid'; S.step = 'details';
   render(); if (!boot) save();
   if (!boot) status('Loaded the example. Upload your own bid PDF to replace it.');
 }
