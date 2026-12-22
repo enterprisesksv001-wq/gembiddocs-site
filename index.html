@@ -352,6 +352,7 @@ textarea{resize:vertical;line-height:1.45}
 .grid3{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px 14px;margin-bottom:10px}
 .rqrow{display:grid;grid-template-columns:90px 1.4fr 1.2fr 1.2fr 70px 100px 110px 36px;gap:8px;align-items:end;padding:8px 0;border-bottom:1px dashed var(--line)}
 @media(max-width:900px){.rqrow{grid-template-columns:1fr 1fr}.rqrow .iconbtn{justify-self:start}}
+.slotcard{padding:18px 20px;margin-bottom:18px;border:2px solid var(--acc)}.slotcard .cb-h{display:flex;gap:14px;justify-content:space-between;align-items:center;flex-wrap:wrap;margin-bottom:8px}.slotcard .cb-h b{display:block;font-size:16px}.slotcard .cb-h span{color:var(--muted);font-size:13.5px}.warnt{color:#b45309;font-weight:600}
 .reqcard{padding:18px 20px;margin-bottom:18px}.reqcard h3{margin:0 0 10px;font-size:16px}
 .reqlist{margin:0;padding:0;list-style:none;counter-reset:rq}.reqlist li{counter-increment:rq;display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
 .reqlist li:first-child{border-top:0}.reqlist li>div{flex:1 1 280px;min-width:0}.reqlist li>div::before{content:counter(rq) ". ";font-weight:700;color:var(--acc)}
@@ -2100,6 +2101,66 @@ document.addEventListener('click', e => {
   else { const el = $('rqs-' + a.dataset.rqedit); if (el) { el.open = true; el.scrollIntoView({ behavior: 'smooth', block: 'start' }); el.querySelector('input,textarea')?.focus(); } }
 });
 const RQSEC = [[/\bCA\b|chartered accountant|balance sheet/i, 'ca'], [/oem.{0,20}turnover/i, 'oto'], [/turnover/i, 'to'], [/experience|past performance/i, 'ord'], [/boq|bill of quantit|compliance of .*specification/i, 'boq']];
+// ================= GeM UPLOAD FILES (v3.4) =================
+// One PDF per upload box on GeM's "Upload Documents" page, named the same way, each under 10 MB.
+function rqATC() {
+  return [lh(), refRow(), toBuyer(), { t: 'h', text: 'Compliance of Additional Terms & Conditions (ATC)' }, subj('Acceptance of buyer ATC'),
+    P(`We, M/s ${v(S.p.co)}, have read and understood all the Additional Terms & Conditions of the above bid and accept them without any deviation, as under:`),
+    { t: 'table', w: [8, 72, 20], head: ['S. No.', 'ATC clause', 'Our response'], rows: S.atc.map((a, i) => [a.n || i + 1, a.text, a.a || 'Accepted']) },
+    P('The certificates / documents asked for in the ATC are enclosed with this sheet.'), sign()];
+}
+const libOf = (...types) => LIB.filter(x => types.includes(x.type)).sort((a, b) => a.name.localeCompare(b.name));
+function gemSlots() {
+  const mse = !!(S.p.udyam || S.p.mseCat) && /yes/i.test(S.facts?.mseExempt || '');
+  const slots = (S.docs || []).filter(d => d.src === 'GeM bid document').map(d => {
+    const t = d.text; let gen = [], files = [];
+    if (/oem.{0,20}turnover/i.test(t)) { gen = [['OEM turnover certificate', rqOEMTurnover]]; files = libOf('oemto'); }
+    else if (/turnover/i.test(t)) { gen = [['Turnover statement', rqTurnover]]; files = libOf('bs', 'itr'); if (mse) files.push(...libOf('udyam')); }
+    else if (/past performance/i.test(t)) { gen = [['Past performance statement', rqPast]]; files = libOf('exp'); }
+    else if (/experience/i.test(t)) { gen = [['Experience certificate', rqExperience]]; files = libOf('exp'); if (mse) files.push(...libOf('udyam')); }
+    else if (/boq|bill of quantit|compliance of .*specification|technical/i.test(t)) { gen = [['BoQ compliance statement', rqBoQ]]; files = libOf('brochure'); }
+    else { const ty = guessType(t); files = ty !== 'other' ? libOf(ty) : []; if (!OWNDOC.test(t)) gen = [[t, () => rqDeclaration(t)]]; }
+    return { name: t, gen, files };
+  });
+  if (S.atc && S.atc.length) {
+    const certTypes = [...new Set((S.docs || []).filter(d => d.src !== 'GeM bid document' && OWNDOC.test(d.text)).map(d => guessType(d.text)).filter(x => x !== 'other'))];
+    slots.push({ name: 'Certificate (Requested in ATC)', gen: [['ATC compliance', rqATC]], files: libOf(...certTypes), need: certTypes.map(libName) });
+    slots.push({ name: 'Additional Doc 1 (Requested in ATC)', gen: [['Covering letter', mLetter], ...(UND.some(u => S.und[u.k]?.on) ? [['Undertakings', () => mUnd()]] : [])], files: libOf('oemauth') });
+  }
+  return slots;
+}
+async function slotPdf(sl) {
+  await lib('out'); await lib('pdflib'); const PDFLib = window.PDFLib, out = await PDFLib.PDFDocument.create();
+  const add = async b => { const d = await PDFLib.PDFDocument.load(b, { ignoreEncryption: true }); (await out.copyPages(d, d.getPageIndices())).forEach(p => out.addPage(p)); };
+  for (const [, fn] of sl.gen) await add(new Uint8Array(await toPDF(fn()).arrayBuffer()));
+  for (const it of sl.files) { try { await add(await fileToPdfBytes(it, PDFLib)); } catch (e) { throw new Error(`could not read “${it.name}” (${e.message})`); } }
+  return await out.save();
+}
+const slotFile = (sl, i) => `${i + 1} ${fname(sl.name.replace(/[()]/g, "").replace(/[\/\\:*?"<>|]/g, " "))}.pdf`;
+async function dlSlot(i, all) {
+  const sl = gemSlots();
+  try {
+    if (all) {
+      status('Making the GeM upload files…'); await lib('out'); const z = new JSZip(); let big = [];
+      for (let j = 0; j < sl.length; j++) { const b = await slotPdf(sl[j]); if (b.length > 10e6) big.push(sl[j].name); z.file(slotFile(sl[j], j), b); }
+      const msg = await saveFile(`${base()} GeM upload files.zip`, await z.generateAsync({ type: 'blob' }));
+      status(msg + (big.length ? ` · over 10 MB: ${big.join(', ')}` : ''), !!big.length);
+    } else {
+      status('Making ' + sl[i].name + '…'); const b = await slotPdf(sl[i]);
+      const msg = await saveFile(slotFile(sl[i], i), new Blob([b], { type: 'application/pdf' }));
+      status(`${msg} · ${kb(b.length)}${b.length > 10e6 ? ' · over GeM’s 10 MB limit, use smaller scans' : ''}`, b.length > 10e6);
+    }
+  } catch (e) { status('Could not make the file: ' + (e.message || e), true); }
+}
+function slotsCard() {
+  const sl = gemSlots(); if (!sl.length) return '';
+  return `<section class="card slotcard"><div class="cb-h"><div><b>Files for GeM upload</b><span>One PDF for each upload box on GeM’s “Upload Documents” page, with the same name. Your library certificates are added inside the right file.</span></div>
+  <button class="btn pri lg" data-slotall="1">${ic('zip')} Download all ${sl.length} files</button></div>
+  <ol class="reqlist">${sl.map((s, i) => { const parts = [...s.gen.map(g => g[0]), ...s.files.map(f => f.name)], miss = (s.need || []).filter(n => !s.files.some(f => libName(f.type) === n));
+    return `<li><div><b>${esc(s.name)}</b><small>${parts.length ? 'Inside: ' + esc(parts.join(' + ')) : 'Nothing yet: add your file in Library'}${miss.length ? ` · <span class="warnt">add to Library: ${esc(miss.join(', '))}</span>` : ''}</small></div>
+    <span class="row">${miss.length || !parts.length ? `<button class="btn sm" data-go="library">${ic('up')} Library</button>` : ''}<button class="btn sm pri" data-slot="${i}"${parts.length ? '' : ' disabled'}>${ic('pdf')} PDF</button></span></li>`; }).join('')}</ol></section>`;
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-slot],[data-slotall]'); if (!b) return; b.dataset.slotall ? dlSlot(0, true) : dlSlot(+b.dataset.slot); });
 function reqCard() {
   const l = reqList(); if (!l.length) return '';
   return `<section class="card reqcard"><h3>Documents this bid asks for <span class="cnt">${l.length}</span></h3>
@@ -2111,7 +2172,7 @@ function vDocs() {
   if (!hasBid()) return `<div class="empty big card">${ic('docs', 'big')}<h3>No bid loaded</h3><p>Upload a bid to generate its documents.</p><label class="btn pri" for="file">${ic('up')} Upload bid PDF</label></div>`;
   const ks = docKeys();
   const info = { letter: '', checklist: `${S.docs.length} documents`, und: `${UND.filter(u => S.und[u.k]?.on).length} undertakings`, comp: `${S.specs.reduce((a, s) => a + s.cl.length, 0)} clauses · ${S.atc.length} ATC`, fmts: `${(S.fmts || []).filter(f => f.on).length} formats` };
-  return `${reqCard()}<section class="card allbar"><div><b>Download everything</b><span>Word and PDF of every document, in one ZIP file${S.fmts?.length ? ', with each buyer format as its own file' : ''}.</span></div><button class="btn pri lg" data-dl="all">${ic('zip')} Download all (ZIP)</button></section>
+  return `${slotsCard()}${reqCard()}<section class="card allbar"><div><b>Download everything</b><span>Word and PDF of every document, in one ZIP file${S.fmts?.length ? ', with each buyer format as its own file' : ''}.</span></div><button class="btn pri lg" data-dl="all">${ic('zip')} Download all (ZIP)</button></section>
   ${combinedCard()}
   ${S.p.co ? '' : `<button class="note" data-go="account">${ic('account')} Your firm name is empty, so documents show blanks. Fill in your account ${ic('arrow')}</button>`}
   <div class="dgrid">${ks.map(k => { const bl = blanksIn(k); return `<article class="card dcard">
@@ -2459,7 +2520,7 @@ function saveProfileSoon() {
 }
 
 // ================= FEATURES (v1.4) =================
-const APP_VERSION = '3.3';
+const APP_VERSION = '3.4';
 // ---------- diagnostics ----------
 const ERRLOG = [];
 addEventListener('error', e => { ERRLOG.push(new Date().toISOString() + ' ' + (e.message || 'error') + ' @' + (e.lineno || '')); if (ERRLOG.length > 30) ERRLOG.shift(); });
