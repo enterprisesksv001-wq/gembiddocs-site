@@ -359,6 +359,7 @@ textarea{resize:vertical;line-height:1.45}
 .edp.h textarea,.edp.h2 textarea{font-weight:700}
 .edtab{border-collapse:collapse;width:100%;min-width:560px}.edtab th,.edtab td{border:1px solid var(--line);padding:4px;vertical-align:top}.edtab th input{font-weight:700}.edtab td.atct{font-size:13px;min-width:220px}
 .edtab textarea{min-height:34px;resize:vertical}
+.edadd{align-self:flex-start;margin-top:4px}.edli{display:flex;gap:6px;align-items:start}.edli textarea{flex:1}
 .edfix{font-size:12.5px;color:var(--muted);border:1px dashed var(--line);border-radius:7px;padding:7px 10px}
 .addbox{display:flex;flex-wrap:wrap;gap:10px;align-items:end}.addbox .fld{flex:1 1 220px;margin:0}
 .updbar{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:9999;display:flex;gap:10px;align-items:center;background:var(--card,#fff);color:var(--ink);border:2px solid var(--acc);border-radius:12px;padding:10px 14px;box-shadow:0 8px 30px rgba(0,0,0,.2);max-width:92vw;flex-wrap:wrap}
@@ -2238,8 +2239,13 @@ function applyEd(k, blocks) {
   return blocks.map((b, i) => {
     const e = ed[i]; if (!e || e.t !== b.t) return b;
     if (EDT[b.t] && e.text != null) return { ...b, text: e.text };
-    if (b.t === 'table' && e.cells) return { ...b, head: b.head.map((x, c) => e.cells['h,' + c] ?? x), rows: b.rows.map((r, ri) => r.map((x, c) => e.cells[ri + ',' + c] ?? x)) };
-    if (b.t === 'list' && e.items) return { ...b, items: b.items.map((x, j) => e.items[j] ?? x) };
+    if (b.t === 'table') {
+      const cells = e.cells || {}, n = b.head.length, base = b.rows.concat(Array.from({ length: e.add || 0 }, () => Array(n).fill('')));
+      const keep = base.map((r, ri) => ri).filter(ri => !(e.del || []).includes(ri)), num = /^(#|S\. ?No\.?)$/i.test(String(b.head[0]).trim());
+      let k = 0; const rows = keep.map(ri => { const r = base[ri].map((x, c) => cells[ri + ',' + c] ?? x); if (num && cells[ri + ',0'] == null && (/^\d+$/.test(String(r[0])) || ri >= b.rows.length)) r[0] = String(++k); else if (/^\d+$/.test(String(r[0]))) k = +r[0]; return r; });
+      return { ...b, head: b.head.map((x, c) => cells['h,' + c] ?? x), rows, _map: base.map((r, ri) => ri).filter(ri => !(e.del || []).includes(ri)) };
+    }
+    if (b.t === 'list') { const items = b.items.concat(Array(e.add || 0).fill('')).map((x, j) => (e.items || {})[j] ?? x).filter((x, j) => !(e.del || []).includes(j)); return { ...b, items, _map: b.items.concat(Array(e.add || 0).fill('')).map((x, j) => j).filter(j => !(e.del || []).includes(j)) }; }
     return b;
   });
 }
@@ -2250,8 +2256,8 @@ function edHTML(k) {
   return `<div class="edbox"><div class="edtop"><b>Editing: ${esc(DOCS[k][0])}</b><span>Change any text below. Changes are saved and used in Word, PDF and the GeM upload files.</span><button class="btn sm" data-edreset="${k}">Reset to standard text</button></div>
   ${bl.map((b, i) => {
     if (EDT[b.t]) return `<label class="edp ${b.t}"><span>${b.t === 'p' ? 'Paragraph' : b.t === 'sub' ? 'Note' : 'Heading'}</span><textarea data-ed="${i}" data-et="${b.t}" rows="${Math.min(10, Math.max(b.t === 'p' ? 2 : 1, Math.ceil(String(b.text).length / 95) + (String(b.text).match(/\n/g) || []).length))}">${esc(b.text)}</textarea></label>`;
-    if (b.t === 'table') return `<div class="scroll"><table class="edtab"><thead><tr>${b.head.map((x, c) => `<th><input data-ed="${i}" data-et="table" data-er="h" data-ec="${c}" value="${esc(x)}"></th>`).join('')}</tr></thead><tbody>${b.rows.map((r, ri) => `<tr>${r.map((x, c) => `<td><textarea rows="1" data-ed="${i}" data-et="table" data-er="${ri}" data-ec="${c}">${esc(x)}</textarea></td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
-    if (b.t === 'list') return `<div class="edp"><span>List</span>${b.items.map((x, j) => `<textarea rows="1" data-ed="${i}" data-et="list" data-ej="${j}">${esc(x)}</textarea>`).join('')}</div>`;
+    if (b.t === 'table') { const M = b._map || b.rows.map((r, ri) => ri); return `<div class="scroll"><table class="edtab"><thead><tr>${b.head.map((x, c) => `<th><input data-ed="${i}" data-et="table" data-er="h" data-ec="${c}" value="${esc(x)}"></th>`).join('')}<th></th></tr></thead><tbody>${b.rows.map((r, ri) => `<tr>${r.map((x, c) => `<td><textarea rows="1" data-ed="${i}" data-et="table" data-er="${M[ri]}" data-ec="${c}">${esc(x)}</textarea></td>`).join('')}<td><button class="iconbtn" data-edrowdel="${i}:${M[ri]}" aria-label="Remove row ${ri + 1}">${ic('x')}</button></td></tr>`).join('')}</tbody></table></div><button class="btn sm edadd" data-edrowadd="${i}:table">${ic('plus')} Add row</button>`; }
+    if (b.t === 'list') { const M = b._map || b.items.map((x, j) => j); return `<div class="edp"><span>List</span>${b.items.map((x, j) => `<div class="edli"><textarea rows="1" data-ed="${i}" data-et="list" data-ej="${M[j]}">${esc(x)}</textarea><button class="iconbtn" data-edrowdel="${i}:${M[j]}" aria-label="Remove line ${j + 1}">${ic('x')}</button></div>`).join('')}<button class="btn sm edadd" data-edrowadd="${i}:list">${ic('plus')} Add line</button></div>`; }
     return `<div class="edfix">${esc(FIXN[b.t] || b.t)}</div>`;
   }).join('')}</div>`;
 }
@@ -2265,6 +2271,11 @@ document.addEventListener('input', e => {
   clearTimeout(edHTML._t); edHTML._t = setTimeout(() => { save(); const bl = blanksIn(drawer); $('dinfo').innerHTML = bl ? `<span class="tag red">${bl} blank${bl > 1 ? 's' : ''} to fill</span>` : '<span class="tag green">No blanks</span>'; }, 400);
 });
 document.addEventListener('click', e => {
+  const rw = e.target.closest('[data-edrowadd],[data-edrowdel]');
+  if (rw && drawer) { S.ed = S.ed || {}; const ed = S.ed[drawer] = S.ed[drawer] || {};
+    if (rw.dataset.edrowadd) { const [i, t] = rw.dataset.edrowadd.split(':'), x = ed[i] = ed[i] || { t }; x.add = (x.add || 0) + 1; }
+    else { const [i, r] = rw.dataset.edrowdel.split(':').map(Number), bl = DOCS[drawer][1](), x = ed[i] = ed[i] || { t: bl[i].t }; (x.del = x.del || []).push(r); }
+    save(); const sc = $('dpaper').scrollTop; renderDrawer(); $('dpaper').scrollTop = sc; return; }
   const b = e.target.closest('#dedit,[data-edreset],[data-editdoc]'); if (!b) return;
   if (b.dataset.editdoc) { drawer = b.dataset.editdoc; edMode = true; renderDrawer(); return; }
   if (b.dataset.edreset) { if (!confirm('Remove your changes to this document and go back to the standard text?')) return; if (S.ed) delete S.ed[b.dataset.edreset]; save(); renderDrawer(); return; }
@@ -2631,7 +2642,7 @@ function saveProfileSoon() {
 }
 
 // ================= FEATURES (v1.4) =================
-const APP_VERSION = '3.8';
+const APP_VERSION = '3.9';
 // ---------- diagnostics ----------
 const ERRLOG = [];
 addEventListener('error', e => { ERRLOG.push(new Date().toISOString() + ' ' + (e.message || 'error') + ' @' + (e.lineno || '')); if (ERRLOG.length > 30) ERRLOG.shift(); });
