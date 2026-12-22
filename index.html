@@ -360,6 +360,7 @@ textarea{resize:vertical;line-height:1.45}
 .edtab{border-collapse:collapse;width:100%;min-width:560px}.edtab th,.edtab td{border:1px solid var(--line);padding:4px;vertical-align:top}.edtab th input{font-weight:700}.edtab td.atct{font-size:13px;min-width:220px}
 .edtab textarea{min-height:34px;resize:vertical}
 .edfix{font-size:12.5px;color:var(--muted);border:1px dashed var(--line);border-radius:7px;padding:7px 10px}
+.addbox{display:flex;flex-wrap:wrap;gap:10px;align-items:end}.addbox .fld{flex:1 1 220px;margin:0}
 .slotcard{padding:18px 20px;margin-bottom:18px;border:2px solid var(--acc)}.slotcard .cb-h{display:flex;gap:14px;justify-content:space-between;align-items:center;flex-wrap:wrap;margin-bottom:8px}.slotcard .cb-h b{display:block;font-size:16px}.slotcard .cb-h span{color:var(--muted);font-size:13.5px}.warnt{color:#b45309;font-weight:600}
 .reqcard{padding:18px 20px;margin-bottom:18px}.reqcard h3{margin:0 0 10px;font-size:16px}
 .reqlist{margin:0;padding:0;list-style:none;counter-reset:rq}.reqlist li{counter-increment:rq;display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
@@ -2151,10 +2152,18 @@ const libOf = (...types) => LIB.filter(x => types.includes(x.type)).sort((a, b) 
 function gemSlots() {
   docKeys();
   const mse = mseRelax(), G = k => DOCS[k] ? [[DOCS[k][0], k]] : [];
-  const slots = (S.docs || []).filter(d => d.src === 'GeM bid document').map(d => {
+  let src = (S.docs || []).filter(d => d.src === 'GeM bid document');
+  // fallback: build GeM's standard boxes from the bid's own criteria when the seller-document list wasn't read
+  const F = S.facts || {}, all = (S.docs || []).map(d => d.text).join(' | ') + ' ' + S.atc.map(x => x.text).join(' ');
+  const std = [['Experience Criteria', F.experience || /experience/i.test(all)], ['Past Performance', F.pastPerf || /past performance/i.test(all)], ['Bidder Turnover', F.turnover || /bidder turnover|annual turnover|balance sheet/i.test(all)],
+    ['OEM Annual Turnover', F.oemTurnover || /oem.{0,20}turnover/i.test(all)], ['Compliance of BoQ specification and supporting document', /boq|bill of quantit/i.test(all + ' ' + (S.b.items || '')) || S.specs.length > 1]];
+  std.forEach(([n, on]) => { if (on && !src.some(d => RQ.find(x => x[0].test(d.text)) === RQ.find(x => x[0].test(n)))) src.push({ text: n }); });
+  (S.slotsAdd || []).forEach(x => src.push({ text: x.name, kind: x.kind }));
+  const slots = src.map(d => {
     const t = d.text; let gen = [], files = [];
+    if (d.kind) return { name: t, gen: G(d.kind), files: [], custom: 1 };
     const r = RQ.find(x => x[0].test(t));
-    if (r) gen = G(rqKey(r[1]));
+    if (r) { docKeys(); if (!DOCS[rqKey(r[1])]) { const k = rqKey(r[1]), fn = r[2]; DOCS[k] = [r[1], () => applyEd(k, fn())]; } gen = G(rqKey(r[1])); }
     if (/oem.{0,20}turnover/i.test(t)) { files = libOf('oemto'); if (files.length) gen = []; }
     else if (/turnover|balance sheet|\bCA\b/i.test(t)) { files = libOf('bs', 'itr'); if (files.length) gen = []; if (mse) files.push(...libOf('udyam')); }
     else if (/past performance/i.test(t)) files = libOf('exp');
@@ -2195,13 +2204,19 @@ async function dlSlot(i, all) {
 }
 function slotsCard() {
   const sl = gemSlots(); if (!sl.length) return '';
-  return `<section class="card slotcard"><div class="cb-h"><div><b>Files for GeM upload</b><span>One PDF for each upload box on GeM’s “Upload Documents” page, with the same name. Your library certificates are added inside the right file.</span></div>
+  const kinds = docKeys().filter(k => k !== 'fmts').map(k => [k, DOCS[k][0]]);
+  return `<section class="card slotcard" id="gemfiles"><div class="cb-h"><div><b>Files for GeM upload <span class="tag">v${APP_VERSION}</span></b><span>One PDF for each upload box on GeM’s “Upload Documents” page, with the same name. Your library certificates are added inside the right file.</span></div>
   <button class="btn pri lg" data-slotall="1">${ic('zip')} Download all ${sl.length} files</button></div>
   <ol class="reqlist">${sl.map((s, i) => { const parts = [...s.gen.map(g => g[0]), ...s.files.map(f => f.name)], miss = (s.need || []).filter(n => !s.files.some(f => libName(f.type) === n));
     return `<li><div><b>${esc(s.name)}</b><small>${parts.length ? 'Inside: ' + esc(parts.join(' + ')) : 'Nothing yet: add your file in Library'}${miss.length ? ` · <span class="warnt">add to Library: ${esc(miss.join(', '))}</span>` : ''}</small></div>
-    <span class="row">${miss.length || !parts.length ? `<button class="btn sm" data-go="library">${ic('up')} Library</button>` : ''}<button class="btn sm pri" data-slot="${i}"${parts.length ? '' : ' disabled'}>${ic('pdf')} PDF</button></span></li>`; }).join('')}</ol></section>`;
+    <span class="row">${miss.length || !parts.length ? `<button class="btn sm" data-go="library">${ic('up')} Library</button>` : ''}${s.gen[0] ? `<button class="btn sm" data-editdoc="${s.gen[0][1]}">${ic('lh')} Edit</button>` : ''}<button class="btn sm pri" data-slot="${i}"${parts.length ? '' : ' disabled'}>${ic('pdf')} PDF</button>${s.custom ? `<button class="iconbtn" data-slotdel="${esc(s.name)}" aria-label="Remove ${esc(s.name)}">${ic('x')}</button>` : ''}</span></li>`; }).join('')}</ol>
+  <details class="rqsec"><summary>GeM shows a box that isn't listed here? Add it</summary><div class="rqb addbox"><label class="fld"><span>Box name as on GeM</span><input id="slotname" placeholder="e.g. Additional Doc 2 (Requested in ATC)"></label>
+  <label class="fld"><span>Document to put in it</span><select id="slotkind">${kinds.map(([k, n]) => `<option value="${k}">${esc(n)}</option>`).join('')}</select></label><button class="btn sm" id="slotadd">${ic('plus')} Add box</button></div></details></section>`;
 }
-document.addEventListener('click', e => { const b = e.target.closest('[data-slot],[data-slotall]'); if (!b) return; b.dataset.slotall ? dlSlot(0, true) : dlSlot(+b.dataset.slot); });
+document.addEventListener('click', e => {
+  if (e.target.closest('#slotadd')) { const n = $('slotname').value.trim(); if (!n) return status('Type the box name as GeM shows it.', true); (S.slotsAdd = S.slotsAdd || []).push({ name: n, kind: $('slotkind').value }); save(); render(); return; }
+  const dl = e.target.closest('[data-slotdel]'); if (dl) { S.slotsAdd = (S.slotsAdd || []).filter(x => x.name !== dl.dataset.slotdel); save(); render(); return; }
+  const b = e.target.closest('[data-slot],[data-slotall]'); if (!b) return; b.dataset.slotall ? dlSlot(0, true) : dlSlot(+b.dataset.slot); });
 // ================= EDIT ANY DOCUMENT (v3.5) =================
 // Your changes to a document's sentences and table cells are kept with the bid and used in Word, PDF and the GeM upload files.
 const EDT = { p: 1, h: 1, h2: 1, sub: 1 };
@@ -2603,7 +2618,7 @@ function saveProfileSoon() {
 }
 
 // ================= FEATURES (v1.4) =================
-const APP_VERSION = '3.5';
+const APP_VERSION = '3.6';
 // ---------- diagnostics ----------
 const ERRLOG = [];
 addEventListener('error', e => { ERRLOG.push(new Date().toISOString() + ' ' + (e.message || 'error') + ' @' + (e.lineno || '')); if (ERRLOG.length > 30) ERRLOG.shift(); });
