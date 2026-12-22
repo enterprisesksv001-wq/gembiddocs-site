@@ -624,7 +624,49 @@ const FLAT = [
 function flatFacts(text) {
   const t = text.replace(/[^\x20-\x7E\n]+/g, ' ').replace(/\n/g, ' | ').replace(/\s+/g, ' ');
   const out = {};
-  FLAT.forEach(([k, re]) => { const m = t.match(re); if (m && m[1]) out[k] = m[1].replace(/\s*\|\s*/g, ' ').replace(/\s+/g, ' ').trim(); });
+  const t2 = t.replace(/\s*\|\s*/g, ' ');
+  FLAT.forEach(([k, re]) => { const m = t.match(re) || t2.match(re); if (m && m[1]) out[k] = m[1].replace(/\s*\|\s*/g, ' ').replace(/\s+/g, ' ').trim(); });
+  if (!out.category) { const m = t2.match(/Item Category\s*[:/]?\s*([A-Za-z].{2,400}?)\s+(?:GeMARPTS|Searched Strings|Relevant Categories|OEM Average|Minimum Average|Years of Past)/i); if (m) out.category = m[1].trim(); }
+  { const m = t2.match(/Document required from seller\s*[:/]?\s*(.{4,600}?)\s*(?:\*\s*In case|Do you want|Minimum number of bids|Past Performance|$)/i); if (m) out.docsReqFlat = m[1].trim(); }
+  { const m = t2.match(/Searched Strings used in GeMARPTS\s*(.{4,3000}?)\s*(?:Searched Result|Relevant Categories)/i);
+    if (m) { const items = [], re = /(?:^|\s)(\d{1,3})\.?\s+([A-Za-z][A-Za-z0-9 .,&'()\/-]*?)\s+(Nos|No|Bttl|Btl|Bottle|Pkt|Packet|Kg|Kgs|Ltr|Litre|Ltrs|Set|Sets|Pair|Pairs|Box|Pcs|Each|Mtr|Meter|Roll|Rolls|Ream|Unit|Units|Pkts|Can|Tin|Doz|Dozen)\s+(\d+(?:\.\d+)?)(?=\s|$)/gi; let x;
+      while ((x = re.exec(m[1]))) items.push({ name: x[2].trim(), unit: x[3], qty: x[4] });
+      if (items.length) out.items = items; } }
+  { const m = t2.match(/Startup (?:Exemption|Relaxation) for (?:Years Of Experience|Turnover)(?: and Turnover)?\s*[:/]?\s*(Yes|No)\b/i); if (m) out.startupExempt = m[1]; }
+  { const m = t2.match(/MSE (?:Exemption|Relaxation) for (?:Years Of Experience|Turnover)(?: and Turnover)?\s*[:/]?\s*(Yes|No)\b/i); if (m) out.mseExempt = m[1]; }
+  { const m = t2.match(/Time allowed for Technical Clarifications during technical evaluation\s*(\d+)\s*Days?/i); if (m) out.techClar = m[1]; }
+  { const m = t2.match(/EMD Detail\s*Required\s*(No|Yes)/i); if (m && /no/i.test(m[1])) out.emdNone = 'Yes'; }
+  { const m = t2.match(/ePBG Detail\s*Required\s*(No|Yes)/i); if (m && /no/i.test(m[1])) out.epbgNone = 'Yes'; }
+  { const m = t2.match(/OEM Average Turnover \(Last 3 Years\)\s*(\d[\d,.]*\s*(?:Lakh|Crore|Cr)\b(?:\s*\(s\))?)/i); if (m) out.oemTurnover = m[1]; }
+  { const m = t2.match(/Bid Opening Date\s*\/?\s*Time\s*(\d{2}-\d{2}-\d{4}\s+\d{1,2}:\d{2}(?::\d{2})?)/i); if (m) out.bidOpen = m[1]; }
+  { const m = t2.match(/Bid Offer Validity \(From End Date\)\s*(\d+\s*\(?Days?\)?)/i); if (m) out.validity = m[1]; }
+  { const m = t2.match(/Consignees\/Reporting Officer and Quantity.{0,160}?Reporting\/Officer\s+1\s+([*A-Za-z0-9 ,.()-]*?)\s(\d+)\s+(\d+)(?=\s|$)/i) || t2.match(/Delivery\s+Days\s+1\s+([*A-Za-z0-9 ,.()-]*?)\s(\d+)\s+(\d+)(?=\s|$)/i); if (m) { out.delivery = m[3]; const city = m[1].replace(/\*+/g, ' ').trim(); if (city) out.consigneeCity = city; } }
+  { const m = t2.match(/Option Clause/i); if (m) out.optionClause = 'Yes'; }
+  // GeM sometimes prints the value between the two lines of a wrapped label: "Bid Opening | 23-12-2026 16:00:00 | Date/Time"
+  const W = (k, re, f) => { if (out[k]) return; const m = t.match(re); if (m && m[1]) out[k] = f ? f(m) : m[1].trim(); };
+  W('bidOpen', /Bid Opening\s*\|\s*(\d{2}-\d{2}-\d{4}\s+\d{1,2}:\d{2}(?::\d{2})?)/i);
+  W('validity', /Bid Offer\s*\|\s*(\d+\s*\(Days?\))/i);
+  W('mseExempt', /\bMSE\s*\|\s*(Yes|No)\s*\|(?:[^|]*\|)?\s*Relaxation for (?:Years Of Experience|Turnover)/i);
+  W('startupExempt', /Startup\s*\|\s*(Yes|No)\s*\|(?:[^|]*\|)?\s*Relaxation for (?:Turnover|Years Of Experience)/i);
+  W('techClar', /Time allowed for Technical\s*\|\s*(\d+)\s*Days?/i);
+  W('inspection', /Inspection Required \(By\s*\|\s*(Yes|No)\b/i);
+  W('oemTurnover', /(\d[\d,.]*\s*(?:Lakh|Crore|Cr)\s*(?:\(s\))?)\s*\|[^|]{0,40}OEM Average Turnover/i);
+  W('turnover', /(\d[\d,.]*\s*(?:Lakh|Crore|Cr)\s*(?:\(s\))?)\s*\|[^|]{0,40}Minimum Average Annual Turnover/i);
+  W('autoExtDays', /Number of days for which Bid\s*(\d+)/i);
+  W('docsReqFlat', /Relaxation for [A-Za-z ]{4,40}?\s*\|\s*((?:(?!Relaxation for).){6,600}?)\s*\|[^|]{0,14}\/Document required/i, m => m[1].replace(/\s*\|\s*/g, ' ').replace(/\s+/g, ' ').trim());
+  { const m = t.match(/EMD Detail(?:\s*\|[^|]*){0,3}?\s*\/?Required\s*\|\s*(No|Yes)\b/i); if (m && /no/i.test(m[1])) out.emdNone = 'Yes'; }
+  { const m = t.match(/ePBG Detail(?:\s*\|[^|]*){0,3}?\s*\/?Required\s*\|\s*(No|Yes)\b/i); if (m && /no/i.test(m[1])) out.epbgNone = 'Yes'; }
+  if (!out.items) {
+    const a = t2.search(/Total Quantity/i), b = t2.search(/OEM Average Turnover|Relevant Categories|Minimum Average Annual|Years of Past Experience/i);
+    if (a >= 0 && b > a) {
+      const seg = ' ' + t2.slice(a, b).replace(/GeMARPTS|Searched Result|Searched|Strings used in|generated in|Category not available on GeM for the text string uploaded by the buyer/gi, ' ').replace(/\s[*'"().\/-]+(?=\s)/g, ' ').replace(/\s+/g, ' ');
+      const re = /\s(\d{1,3})\.?\s+([A-Za-z][A-Za-z0-9 .,&'()\/-]*?)\s+(Nos|No|Bttl|Btl|Bottle|Pkt|Packet|Pkts|Kg|Kgs|Ltr|Ltrs|Litre|Set|Sets|Pair|Pairs|Box|Pcs|Each|Mtr|Meter|Roll|Rolls|Ream|Unit|Units|Can|Tin|Doz|Dozen)\s+(\d+(?:\.\d+)?)(?=\s|$)/gi;
+      const s1 = seg.search(/\s1\.\s+[A-Za-z]/), seg2 = s1 >= 0 ? seg.slice(s1) : seg;
+      const items = []; let x;
+      while ((x = re.exec(seg2))) { if (+x[1] === items.length + 1) items.push({ name: x[2].trim(), unit: x[3], qty: String(+x[4]) }); }
+      if (items.length >= 2) { out.items = items; out.category = items.map(i => i.name).join(', '); }
+    }
+  }
   const q = (out.category || '').match(/\((Q\d)\)/); if (q) out.quadrant = q[1];
   const lc = t.match(/Minimum\s*(\d+)%\s*and\s*(\d+)%\s*Local Content/i); if (lc) { out.lcClass1 = lc[1]; out.lcClass2 = lc[2]; }
   if (/land border with India/i.test(t)) out.landBorder = 'Yes';
@@ -688,7 +730,7 @@ function parseBid(pages) {
   meta.bidDate = pick([/Dated\s*:?\s*(\d{2}[-.\/]\d{2}[-.\/]\d{4})/i, /Bid Start Date\/Time\s*:?\s*(\d{2}-\d{2}-\d{4})/i]);
   let m = all.match(/(?:Chamber of\s+)?The\s+(Dean|Director|Medical Superintendent|Registrar|Principal|Commandant|Chief [A-Za-z ]+?|Head[A-Za-z ]*?),\s*([^\n]+)/i);
   if (m && !meta.buyerDesig) { meta.buyerDesig = 'The ' + tidy(m[1]); meta.buyerOrg = tidy(m[2]).replace(/[.&,\s]+$/, ''); }
-  if (!meta.buyerOrg) meta.buyerOrg = [meta.office, meta.org].filter(Boolean).join(', ');
+  if (!meta.buyerOrg) meta.buyerOrg = [meta.office, meta.org].filter(x => x && !/^\*+$/.test(String(x).trim())).join(', ');
   // label | value tables (GeM main bid document)
   const facts = {}; let docsReq = '';
   lines.forEach((l, li) => {
@@ -711,6 +753,7 @@ function parseBid(pages) {
   });
   const ff = flatFacts(lines.map(l => l.c.join(' | ')).join('\n'));
   Object.entries(ff).forEach(([k, v]) => { if (!facts[k]) facts[k] = v; });
+  if (ff.items && ff.items.length >= 2) facts.category = ff.category;
   if (!facts.quadrant) { const q = String(facts.category || '').match(/\(\s*(Q\d)\s*\)/); if (q) facts.quadrant = q[1]; }
   if (facts.mseExempt && /^yes/i.test(facts.mseExempt) === false && /^no/i.test(facts.mseExempt) === false) delete facts.mseExempt;
   ['bidEnd', 'bidOpen', 'estValue', 'turnover', 'oemTurnover', 'experience', 'delivery', 'epbg', 'category', 'qty', 'ministry', 'dept', 'org', 'office'].forEach(k => { if (facts[k]) meta[k] = k === 'bidEnd' || k === 'bidOpen' ? (facts[k].match(/\d{2}-\d{2}-\d{4}(\s+\d{1,2}:\d{2}(:\d{2})?)?/) || [facts[k]])[0] : facts[k]; });
@@ -759,6 +802,8 @@ function parseBid(pages) {
       fmt = { code: t.replace(/\s+/g, ' '), lines: [], p }; fmts.push(fmt); continue;
     }
     if (mode === 'fmt') { fmt.lines.push(t); continue; }
+    if (/Buyer Added Bid Specific (Terms|ATC)/i.test(t)) { cur = null; mode = 'atc'; continue; }
+    if (mode === 'atc' && /(^|\/)\s*Disclaimer\s*$/i.test(t)) { cur = null; mode = null; continue; }
     if (isHeading(t)) {
       cur = null;
       if ((mm = t.match(/^Specifications?\s*for\s*(.+)/i)) || /^Technical Specifications?/i.test(t)) {
@@ -841,6 +886,8 @@ function parseBid(pages) {
     if (!docs.some(same)) docs.push({ text, src });
   };
   checklist.forEach(c => addDoc(c.text, 'Checklist p.' + c.p));
+  if (!docsReq && ff.docsReqFlat) docsReq = ff.docsReqFlat;
+  atc.forEach(a => { const m = a.text.match(/\b(ISO\s*\d{4,5}(?::\d{4})?|BIS|ISI mark|NABL|CE certificat\w*|FSSAI|Drug licen[cs]e|ROHS)\b/i); if (m && /must|should|shall|required|mandatory/i.test(a.text)) addDoc(`${m[1].replace(/\s+/g, ' ').toUpperCase().replace('CERTIFICAT', 'certificat')} certificate (bidder or OEM, as asked in ATC clause ${a.n})`, 'ATC clause ' + a.n); });
   if (docsReq) docsReq.split('*')[0].split(/,(?![^()]*\))/).map(x => tidy(x)).filter(x => x.length > 2 && x.length < 140).forEach(x => addDoc(x, 'GeM bid document'));
   certs.filter(c => !/^(the bidder|bidder'?s|conditional)/i.test(c.text) && /certif|licen[cs]e|copy|ITR|balance sheet|IEC|ISO|BIS|CE\b|drug/i.test(c.text) && c.text.length < 160)
     .forEach(c => addDoc(c.text.replace(/\.$/, ''), 'Certificates p.' + c.p));
@@ -880,6 +927,10 @@ function parseBid(pages) {
   found.blacklist = found.blacklist || 'Standard GeM requirement';
 
   meta.consignee = meta.consignee || meta.consigneeAddr || '';
+  if (!specs.length && ff.items && ff.items.length) ff.items.forEach(it => specs.push({ name: it.name, clauses: [{ n: '', text: `Quantity: ${it.qty} ${it.unit}`, p: 1 }], p: 1 }));
+  meta.buyerOrg = String(meta.buyerOrg || '').replace(/^[*\s,]+/, '');
+  if (!meta.consignee && facts.consigneeCity) meta.consignee = facts.consigneeCity;
+  ['office', 'org'].forEach(k => { if (facts[k] && /^\*+$/.test(facts[k].trim())) delete facts[k]; });
   return { meta, facts, checklist, certs, atc, specs, docs, found, formats: fmts.map(structFormat).filter(f => f.paras.length), lineCount: lines.length };
 }
 
@@ -2270,7 +2321,7 @@ function saveProfileSoon() {
 }
 
 // ================= FEATURES (v1.4) =================
-const APP_VERSION = '3.0';
+const APP_VERSION = '3.1';
 // ---------- diagnostics ----------
 const ERRLOG = [];
 addEventListener('error', e => { ERRLOG.push(new Date().toISOString() + ' ' + (e.message || 'error') + ' @' + (e.lineno || '')); if (ERRLOG.length > 30) ERRLOG.shift(); });
@@ -3062,6 +3113,7 @@ function rawCard() {
 
 // ---------- bid analysis ----------
 // amounts in lakh
+const rupeesLakh = s => /lakh|lac|crore|\bcr\b/i.test(String(s || '')) ? amountLakh(s) : (num(s) ? num(s) / 1e5 : null);
 function amountLakh(s) {
   const t = String(s || '').replace(/,/g, '');
   const m = t.match(/(\d+(?:\.\d+)?)\s*(crore|cr\b|lakh|lac|l\b)?/i); if (!m) return null;
@@ -3081,8 +3133,8 @@ function bidText() {
   return t.replace(/Disclaimer[\s\S]{0,4000}?(Further, if any seller has any objection|Representation window[^.]*\.|$)/gi, ' ');
 }
 const RISKS = [
-  ['Late delivery penalty', /(liquidated damages|LD|late (delivery|supply)|penalty)[^.]{0,160}?(\d+(\.\d+)?\s*%)/i, 'warn'],
-  ['Physical documents needed', /(original|hard ?copy|physical(ly)?)[^.]{0,120}(EMD|document|affidavit|DD|demand draft|submitted|send|sent)/i, 'warn'],
+  ['Late delivery penalty', /(liquidated damages|\b[Ll][Dd]\b|late (delivery|supply)|penalty)[^.]{0,160}?(\d+(\.\d+)?\s*%)/, 'warn'],
+  ['Physical documents needed', /(in original|original documents?|originals|hard ?cop(y|ies)|physical(ly)?)[^.]{0,120}(EMD|document|affidavit|DD|demand draft|submitted|send|sent)/i, 'warn'],
   ['Product demonstration', /demonstration/i, 'info'],
   ['Sample required', /\bsample(s)?\b[^.]{0,80}(submit|required|provide|approval)/i, 'warn'],
   ['Local office or service centre', /(office|service cent(re|er)|service station)\s+(in|at)\s+[A-Z][a-z]+/, 'warn'],
@@ -3125,7 +3177,7 @@ function analyse() {
   if (F.epbg) add('elig', 'info', `Performance security (ePBG): ${F.epbg}%${F.epbgMonths ? ' for ' + F.epbgMonths + ' months' : ''}`, 'Needed only if you win.');
   // Make in India
   const txt = bidText();
-  if (/make in india|\bMII\b|local content|Class[- ]?I/i.test(txt)) {
+  if (/make in india|\bMII\b|local content|Class[- ]?I/i.test(txt) && !/^no/i.test(F.miiPref || '')) {
     const lc = parseFloat(S.p.mii);
     if (isNaN(lc)) add('elig', 'warn', 'Make in India: local content not set', 'Add your local content % in Account (Class-I needs 50% or more).', 'account');
     else add('elig', lc >= 50 ? 'ok' : lc >= 20 ? 'warn' : 'bad', `Make in India: ${lc}% local content → ${lc >= 50 ? 'Class-I' : lc >= 20 ? 'Class-II (no purchase preference)' : 'Non-local'}`, lc < 20 && /Non[- ]?Local suppliers[^.]*not eligible/i.test(txt) ? 'This bid says non-local suppliers are not eligible.' : '');
@@ -3163,7 +3215,7 @@ const GEM_BARRED = [
 ];
 function gemRules() {
   const R = [], F = S.facts || {}, p = S.p, add = (lvl, t, d, go) => R.push({ lvl, t, d, go });
-  const est = amountLakh(F.estValue), emd = parseFloat(String(S.b.emd || F.emd || '').replace(/,/g, ''));
+  const est = rupeesLakh(F.estValue), emd = parseFloat(String(S.b.emd || F.emd || '').replace(/,/g, ''));
   const udyam = !!p.udyam, medium = /medium/i.test(p.mseCat || ''), mse = udyam && !medium, trader = /trader|dealer|distributor/i.test(p.bizType || '');
   const atc = S.atc.map(a => a.text).join('\n');
   // EMD
@@ -3217,6 +3269,13 @@ function gemRules() {
   // barred clauses
   const bt = S.atc.length ? atc : bidText();
   GEM_BARRED.forEach(([n, re]) => { const s = sentenceFor(re, bt); if (s) add('warn', 'May break GeM rules: ' + n, s + (F.repDays ? ` · Representation window: ${F.repDays} days.` : ' · You can raise a representation on GeM during the representation window.')); });
+  if (F.emdNone) add('ok', 'No EMD needed', 'The buyer has not asked for EMD in this bid.');
+  const ITEMS = Array.isArray(F.items) ? F.items : [];
+  if (ITEMS.length) add('warn', `Quote all ${ITEMS.length} items`, `${/total value/i.test(F.evalMethod || '') ? 'L1 is decided on the total of all items, so' : 'Usually'} a bid missing any item is rejected. Items: ${ITEMS.map(i => i.name + ' ' + i.qty + ' ' + i.unit).join(', ')}.`);
+  { const bt0 = bidText(); if (/BOQ Detail Document/i.test(bt0) || /Category not available on GeM/i.test(bt0)) add('warn', 'BoQ bid: download and fill the BoQ sheet', 'Open the bid on GeM, download the "BOQ Detail Document" and the specification files, enter your rate for every line, and upload it with your offer. Check delivery points and quantities in it.'); }
+  { const BR = /\b(Harpic|Lizol|Colin|Good ?night|Dettol|Savlon|Vim|Surf|Tide|Ariel|Odonil|Odomos|Godrej|Hit|Mortein|Scotch[- ]?Brite|Domex|Sanifresh|Exo|Pril|Lifebuoy|Dove|Lux|Nirma|Rin|HP|Dell|Lenovo|Canon|Epson|Philips|Havells|Bajaj|Usha|Crompton|Kent|Aquaguard)\b/gi, f = [...new Set((String(F.category || '') + ' ' + ITEMS.map(i => i.name).join(' ')).match(BR) || [])];
+    if (f.length) add('warn', `Brand names in the item list: ${f.join(', ')}`, 'GeM does not allow buyers to demand specific brands. Either quote those brands (safest), or raise a representation in the representation window before it closes. Get OEM documents (ISO, turnover) for the brands you quote.'); }
+  if (F.optionClause) add('info', 'Option clause: quantity can change by 25%', 'The buyer can order up to 25% more or less at your quoted rates. Make sure your price still works.');
   if (F.landBorder) add('info', 'Land-border country clause applies', 'Bidders from countries sharing a land border with India must be registered with the competent authority (DPIIT).');
   // transaction charges
   if (est) { const ch = est <= 10 ? 0 : Math.min(est * 1e5 * 0.003, 3e5); add('info', ch ? `GeM transaction charge if you win: about Rs ${Math.round(ch).toLocaleString('en-IN')}` : 'No GeM transaction charge (order up to Rs 10 lakh)', ch ? '0.30% of order value, capped at Rs 3 lakh. Price it in.' : ''); }
