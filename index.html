@@ -2059,6 +2059,7 @@ function rqOEMTurnover() {
 function rqBoQ() {
   const rows = S.specs.map((s, i) => { const [q, u] = qtyOf(s), spec = s.cl.filter(c => !/^Quantity:/i.test(c.text)).map(c => c.text).join('; ');
     return [i + 1, s.name + (spec ? ' – ' + spec : ''), q, u, [s.make, s.model].filter(Boolean).join(' / '), s.offer || '', s.ok || 'Yes']; });
+  while (rows.length < 3) rows.push([rows.length + 1, '', '', '', '', '', '']);
   const tot = bidQtyNum(), del = S.facts?.delivery, sample = S.atc.some(a => /sample/i.test(a.text));
   return [...letterTop('BoQ Specification Compliance Sheet', 'Compliance of BoQ specification and supporting documents'),
     P(rqTxt('boq', `We submit below the item-wise compliance of our offered products with the BoQ.${tot ? ' Total quantity: ' + tot + '.' : ''}${del ? ' Delivery period: ' + del + ' days.' : ''}`)),
@@ -2075,7 +2076,7 @@ function rqDeclaration(name) {
 function rqATC() {
   return [...letterTop('ATC Compliance Statement', 'Additional Document: compliance with the buyer Additional Terms & Conditions (ATC)'),
     P(rqTxt('atc', 'Our response to the Additional Terms & Conditions of this bid is given below.')),
-    { t: 'table', w: [6, 50, 26, 18], head: ['#', 'ATC term', 'Our response', 'Enclosure / page'], rows: S.atc.map((a, i) => [i + 1, a.text, a.a || 'Accepted', a.enc || '']) },
+    { t: 'table', w: [6, 50, 26, 18], head: ['#', 'ATC term', 'Our response', 'Enclosure / page'], rows: S.atc.length ? S.atc.map((a, i) => [i + 1, a.text, a.a || 'Accepted', a.enc || '']) : [1, 2, 3].map(i => [i, '', '', '']) },
     ...declare('We declare that the responses above are true and are supported by the enclosed documents.')];
 }
 function rqATCcerts() {
@@ -2106,7 +2107,8 @@ const rqKey = t => 'rq_' + t.replace(/[^A-Za-z0-9]+/g, '-');
 function syncReqDocs() {
   Object.keys(DOCS).filter(k => k.startsWith('rq')).forEach(k => { delete DOCS[k]; delete DDESC[k]; });
   reqList().forEach(r => { if (!r.fn) return; const k = rqKey(r.title); if (DOCS[k]) return; DOCS[k] = [r.title, () => applyEd(k, r.fn())]; DDESC[k] = 'Asked in the bid: ' + r.d.text; });
-  if (S.atc && S.atc.length) {
+  { const bk = rqKey('BoQ compliance sheet'); if (!DOCS[bk]) { DOCS[bk] = ['BoQ compliance sheet', () => applyEd(bk, rqBoQ())]; DDESC[bk] = 'For "Compliance of BoQ specification and supporting document" on GeM'; } }
+  {
     DOCS.rq_atc = ['ATC compliance statement', () => applyEd('rq_atc', rqATC())]; DDESC.rq_atc = 'For "Additional Doc 1 (Requested in ATC)" on GeM';
     DOCS.rq_atccert = ['ATC certificates list', () => applyEd('rq_atccert', rqATCcerts())]; DDESC.rq_atccert = 'Cover sheet for "Certificate (Requested in ATC)" on GeM';
   }
@@ -2114,7 +2116,7 @@ function syncReqDocs() {
 
 // Details form for the required documents (saved with the business, so the next bid reuses them)
 function reqForm() {
-  const l = reqList(); if (!l.some(r => r.fn)) return '';
+  const l = reqList();
   const r = RQD(), fys = lastFYs(), has = re => l.some(x => re.test(x.d.text));
   const fy3 = (m, key, bk) => `<div class="grid3">${fys.map(fy => `<div><label class="fld"><span>FY ${fy} (Rs.)</span><input inputmode="decimal" data-rq="${key}" data-rk="${fy}" value="${esc(m[fy] || '')}" placeholder="e.g. 2500000"></label><label class="fld"><span>Basis</span><select data-rq="${bk}" data-rk="${fy}">${['Audited', 'Unaudited', 'Provisional'].map(o => `<option${(r[bk][fy] || 'Audited') === o ? ' selected' : ''}>${o}</option>`).join('')}</select></label></div>`).join('')}</div>`;
   const oc = [['fy', 'FY', '2025-26'], ['buyer', 'Buyer organisation', 'e.g. Station HQ Bangalore'], ['no', 'Order no. & date', 'GEMC-… dt …'], ['items', 'Items supplied', 'Housekeeping items'], ['qty', 'Qty', '150'], ['value', 'Value (Rs.)', '45000'], ['done', 'Completed on', '15-03-2026']];
@@ -2126,19 +2128,29 @@ function reqForm() {
   ${has(/experience|past performance/i) ? sec('ord', 'Past government orders (experience and past performance)', `<div class="rqord">${r.orders.map((o, i) => `<div class="rqrow">${oc.map(([k, n, ph]) => `<label class="fld"><span>${n}</span><input data-rq="ord" data-ri="${i}" data-rk="${k}" value="${esc(o[k] || '')}" placeholder="${esc(ph)}"></label>`).join('')}<button class="iconbtn" data-rqdel="${i}" aria-label="Remove order ${i + 1}">${ic('x')}</button></div>`).join('') || '<p class="hint">No orders added yet. The tables print with empty rows to fill by hand.</p>'}</div>
     <button class="btn sm" data-rqadd="1">${ic('plus')} Add order</button><label class="fld"><span>Years of experience you claim</span><input data-rq="root" data-rk="claim" value="${esc(r.claim || '')}" placeholder="e.g. 8 years, from 04/2018 to 12/2026"></label>${txt('exp', 'Wording of the experience certificate')}${txt('past', 'Wording of the past performance statement')}`) : ''}
   ${has(/\bCA\b|chartered accountant|balance sheet/i) ? sec('ca', 'Chartered Accountant details', `<div class="grid3">${[['firm', 'CA firm name'], ['frn', 'Firm registration no.'], ['name', 'CA name'], ['mno', 'Membership no.'], ['udin', 'UDIN'], ['place', 'Place']].map(([k, n]) => `<label class="fld"><span>${n}</span><input data-rq="ca" data-rk="${k}" value="${esc(r.ca[k] || '')}"></label>`).join('')}</div>`) : ''}
-  ${has(/boq|bill of quantit|compliance of .*specification/i) ? sec('boq', 'Your offer for each BoQ item', `<div class="scroll"><table class="edtab boqt"><thead><tr><th>#</th><th>Item</th><th>Make</th><th>Model</th><th>Specification offered</th><th>Complied</th></tr></thead><tbody>${S.specs.map((s, i) => `<tr><td>${i + 1}</td><td>${esc(s.name)} <small class="muted">${esc(qtyOf(s).join(' '))}</small></td><td><input data-si="${i}" data-f="make" value="${esc(s.make || '')}" placeholder="Brand"></td><td><input data-si="${i}" data-f="model" value="${esc(s.model || '')}"></td><td><input data-si="${i}" data-f="offer" value="${esc(s.offer || '')}" placeholder="As per BoQ"></td><td><select data-si="${i}" data-f="ok">${['Yes', 'No'].map(o => `<option${(s.ok || 'Yes') === o ? ' selected' : ''}>${o}</option>`).join('')}</select></td></tr>`).join('')}</tbody></table></div>${txt('boq', 'Wording of the BoQ compliance sheet')}`) : ''}
-  ${S.atc && S.atc.length ? sec('atc', 'Your response to each ATC term (Additional Doc 1)', `<div class="scroll"><table class="edtab"><thead><tr><th>#</th><th>ATC term</th><th>Our response</th><th>Enclosure / page</th></tr></thead><tbody>${S.atc.map((x, i) => `<tr><td>${i + 1}</td><td class="atct">${esc(x.text)}</td><td><textarea rows="2" data-ai="${i}">${esc(x.a || 'Accepted')}</textarea></td><td><input data-aienc="${i}" value="${esc(x.enc || '')}" placeholder="e.g. Page 3"></td></tr>`).join('')}</tbody></table></div>`) : ''}
+  ${sec('boq', 'BoQ items and your offer (Compliance of BoQ)', `<div class="scroll"><table class="edtab boqt"><thead><tr><th>#</th><th>Item (as in BoQ)</th><th>Qty</th><th>Unit</th><th>Make</th><th>Model</th><th>Specification offered</th><th>Complied</th><th></th></tr></thead><tbody>${S.specs.map((s, i) => { const [q, u] = qtyOf(s); return `<tr><td>${i + 1}</td><td><textarea rows="1" data-si="${i}" data-f="name">${esc(s.name)}</textarea></td><td><input data-bq="${i}" data-bp="q" value="${esc(q)}" style="width:70px"></td><td><input data-bq="${i}" data-bp="u" value="${esc(u)}" style="width:70px"></td><td><input data-si="${i}" data-f="make" value="${esc(s.make || '')}" placeholder="Brand"></td><td><input data-si="${i}" data-f="model" value="${esc(s.model || '')}"></td><td><input data-si="${i}" data-f="offer" value="${esc(s.offer || '')}" placeholder="As per BoQ"></td><td><select data-si="${i}" data-f="ok">${['Yes', 'No'].map(o => `<option${(s.ok || 'Yes') === o ? ' selected' : ''}>${o}</option>`).join('')}</select></td><td><button class="iconbtn" data-bqdel="${i}" aria-label="Remove item ${i + 1}">${ic('x')}</button></td></tr>`; }).join('')}</tbody></table></div>
+    <button class="btn sm" data-bqadd="1">${ic('plus')} Add BoQ item</button>${txt('boq', 'Wording of the BoQ compliance sheet')}`, !S.specs.length)}
+  ${sec('atc', 'ATC terms and your response (Additional Doc 1)', `${S.atc.length ? '' : '<p class="hint">The app found no ATC terms in this bid. Open the ATC document on GeM and add each term here.</p>'}<div class="scroll"><table class="edtab"><thead><tr><th>#</th><th>ATC term</th><th>Our response</th><th>Enclosure / page</th><th></th></tr></thead><tbody>${S.atc.map((x, i) => `<tr><td>${i + 1}</td><td class="atct"><textarea rows="2" data-atct="${i}">${esc(x.text)}</textarea></td><td><textarea rows="2" data-ai="${i}">${esc(x.a || 'Accepted')}</textarea></td><td><input data-aienc="${i}" value="${esc(x.enc || '')}" placeholder="e.g. Page 3"></td><td><button class="iconbtn" data-atcdel="${i}" aria-label="Remove term ${i + 1}">${ic('x')}</button></td></tr>`).join('')}</tbody></table></div><button class="btn sm" data-atcadd="1">${ic('plus')} Add ATC term</button>`, !S.atc.length)}
   </section>`;
 }
 document.addEventListener('input', e => {
   const t = e.target, d = t.dataset;
   if (d.aienc != null) { S.atc[+d.aienc].enc = t.value; save(); return; }
+  if (d.atct != null) { S.atc[+d.atct].text = t.value; save(); VER++; return; }
+  if (d.bq != null) { const s = S.specs[+d.bq], [q, u] = qtyOf(s), nq = d.bp === 'q' ? t.value : q, nu = d.bp === 'u' ? t.value : u; let c = s.cl.find(c => /^Quantity:/i.test(c.text)); if (!c) { c = { n: s.cl.length + 1, text: '', c: 'Complied', r: '', pg: '' }; s.cl.unshift(c); } c.text = `Quantity: ${nq} ${nu}`.trim(); save(); VER++; return; }
   if (!d.rq) return;
   const r = RQD();
   if (d.rq === 'ord') r.orders[+d.ri][d.rk] = t.value; else if (d.rq === 'root') r[d.rk] = t.value; else r[d.rq][d.rk] = t.value;
   saveProfileSoon(); VER++; clearTimeout(reqForm._t); reqForm._t = setTimeout(() => { if (drawer) renderDrawer(); }, 250);
 });
 document.addEventListener('click', e => {
+  const x = e.target.closest('[data-bqadd],[data-bqdel],[data-atcadd],[data-atcdel]');
+  if (x) { const reopen = id => setTimeout(() => { const el = $('rqs-' + id); if (el) { el.open = true; el.scrollIntoView({ block: 'center' }); } }, 30);
+    if (x.dataset.bqadd) { S.specs.push({ name: '', make: '', model: '', cl: [{ n: 1, text: 'Quantity: 1 Nos', c: 'Complied', r: '', pg: '' }] }); save(); render(); reopen('boq'); }
+    else if (x.dataset.bqdel) { S.specs.splice(+x.dataset.bqdel, 1); S.b.items = S.specs.map(s => s.name).join(', '); save(); render(); reopen('boq'); }
+    else if (x.dataset.atcadd) { S.atc.push({ n: S.atc.length + 1, text: '', a: 'Accepted' }); save(); render(); reopen('atc'); }
+    else { S.atc.splice(+x.dataset.atcdel, 1); save(); render(); reopen('atc'); }
+    return; }
   const a = e.target.closest('[data-rqadd],[data-rqdel],[data-rqedit]'); if (!a) return;
   const r = RQD();
   if (a.dataset.rqadd) { r.orders.push({ fy: lastFYs()[2] }); saveProfileSoon(); render(); setTimeout(() => { const el = $('rqs-ord'); if (el) { el.open = true; el.scrollIntoView({ block: 'center' }); } }, 30); }
@@ -2156,7 +2168,7 @@ function gemSlots() {
   // fallback: build GeM's standard boxes from the bid's own criteria when the seller-document list wasn't read
   const F = S.facts || {}, all = (S.docs || []).map(d => d.text).join(' | ') + ' ' + S.atc.map(x => x.text).join(' ');
   const std = [['Experience Criteria', F.experience || /experience/i.test(all)], ['Past Performance', F.pastPerf || /past performance/i.test(all)], ['Bidder Turnover', F.turnover || /bidder turnover|annual turnover|balance sheet/i.test(all)],
-    ['OEM Annual Turnover', F.oemTurnover || /oem.{0,20}turnover/i.test(all)], ['Compliance of BoQ specification and supporting document', /boq|bill of quantit/i.test(all + ' ' + (S.b.items || '')) || S.specs.length > 1]];
+    ['OEM Annual Turnover', F.oemTurnover || /oem.{0,20}turnover/i.test(all)], ['Compliance of BoQ specification and supporting document', true]];
   std.forEach(([n, on]) => { if (on && !src.some(d => RQ.find(x => x[0].test(d.text)) === RQ.find(x => x[0].test(n)))) src.push({ text: n }); });
   (S.slotsAdd || []).forEach(x => src.push({ text: x.name, kind: x.kind }));
   const slots = src.map(d => {
@@ -2172,7 +2184,7 @@ function gemSlots() {
     else if (!r) { const ty = guessType(t); files = ty !== 'other' ? libOf(ty) : []; if (!OWNDOC.test(t)) gen = G(rqKey(t.replace(/\s*\(.*$/, '').slice(0, 60))); }
     return { name: t, gen, files };
   });
-  if (S.atc && S.atc.length) {
+  {
     const certTypes = [...new Set((S.docs || []).filter(d => d.src !== 'GeM bid document' && OWNDOC.test(d.text)).map(d => guessType(d.text)).filter(x => x !== 'other'))];
     slots.push({ name: 'Certificate (Requested in ATC)', gen: G('rq_atccert'), files: libOf(...certTypes), need: certTypes.map(libName) });
     slots.push({ name: 'Additional Doc 1 (Requested in ATC)', gen: G('rq_atc'), files: libOf('oemauth') });
@@ -2258,7 +2270,7 @@ document.addEventListener('click', e => {
   edMode = !edMode; renderDrawer();
 });
 function reqCard() {
-  const l = reqList(); if (!l.length) return '';
+  const l = reqList(); if (!l.length) return reqForm();
   return `<section class="card reqcard"><h3>Documents this bid asks for <span class="cnt">${l.length}</span></h3>
   <ol class="reqlist">${l.map(r => { const k = r.fn ? rqKey(r.title) : null; const have = r.own && LIB.some(x => x.type === r.own);
     return `<li><div><b>${esc(r.d.text)}</b><small>${r.fn ? 'We made it for you: ' + esc(r.title) : have ? 'Upload your own copy · found in your Library' : 'Upload your own copy (scan of your certificate)'}</small></div>
@@ -2618,7 +2630,7 @@ function saveProfileSoon() {
 }
 
 // ================= FEATURES (v1.4) =================
-const APP_VERSION = '3.6';
+const APP_VERSION = '3.7';
 // ---------- diagnostics ----------
 const ERRLOG = [];
 addEventListener('error', e => { ERRLOG.push(new Date().toISOString() + ' ' + (e.message || 'error') + ' @' + (e.lineno || '')); if (ERRLOG.length > 30) ERRLOG.shift(); });
