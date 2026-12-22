@@ -361,6 +361,7 @@ textarea{resize:vertical;line-height:1.45}
 .edtab textarea{min-height:34px;resize:vertical}
 .edfix{font-size:12.5px;color:var(--muted);border:1px dashed var(--line);border-radius:7px;padding:7px 10px}
 .addbox{display:flex;flex-wrap:wrap;gap:10px;align-items:end}.addbox .fld{flex:1 1 220px;margin:0}
+.updbar{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:9999;display:flex;gap:10px;align-items:center;background:var(--card,#fff);color:var(--ink);border:2px solid var(--acc);border-radius:12px;padding:10px 14px;box-shadow:0 8px 30px rgba(0,0,0,.2);max-width:92vw;flex-wrap:wrap}
 .slotcard{padding:18px 20px;margin-bottom:18px;border:2px solid var(--acc)}.slotcard .cb-h{display:flex;gap:14px;justify-content:space-between;align-items:center;flex-wrap:wrap;margin-bottom:8px}.slotcard .cb-h b{display:block;font-size:16px}.slotcard .cb-h span{color:var(--muted);font-size:13.5px}.warnt{color:#b45309;font-weight:600}
 .reqcard{padding:18px 20px;margin-bottom:18px}.reqcard h3{margin:0 0 10px;font-size:16px}
 .reqlist{margin:0;padding:0;list-style:none;counter-reset:rq}.reqlist li{counter-increment:rq;display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
@@ -2351,7 +2352,7 @@ function render() {
   $('bidchip').innerHTML = hasBid() ? `${ic('bid')}<span>${esc(bidTitle())}</span>` : '';
   $('bidchip').hidden = !hasBid();
   $('savebid').hidden = !hasBid(); $('savebid').lastChild.textContent = S.bidId ? ' Update' : ' Save bid';
-  $('navacc').innerHTML = `${ring(accPct(), 34)}<span><b>${esc(bizName(S.p))}</b>Account ${Math.round(accPct() * 100)}% complete</span>`;
+  $('navacc').innerHTML = `${ring(accPct(), 34)}<span><b>${esc(bizName(S.p))}</b>Account ${Math.round(accPct() * 100)}% complete · v${APP_VERSION}</span>`;
   const bs = $('bizsel'); if (bs) { bs.innerHTML = bizSelHTML(); bs.title = 'Business: ' + bizName(S.p); }
   applyMode();
   applyStaff();
@@ -2384,7 +2385,7 @@ function refreshLive() {
 function accRefresh() {
   const h = $('acchead'); if (h) h.innerHTML = accHead();
   groups(PF).forEach((g, i) => { const el = $('grp-' + i); if (el) el.classList.toggle('done', grpDone(g)); });
-  $('navacc').innerHTML = `${ring(accPct(), 34)}<span>Account ${Math.round(accPct() * 100)}% complete</span>`;
+  $('navacc').innerHTML = `${ring(accPct(), 34)}<span><b>${esc(bizName(S.p))}</b>Account ${Math.round(accPct() * 100)}% complete · v${APP_VERSION}</span>`;
 }
 function go(view) { if (view === 'lh') { view = 'account'; S.atab = 'lh'; } else if (view === 'account' && S.view !== 'account') S.atab = S.atab || 'details'; S.view = view; drawer = null; render(); save(); $('main').scrollTo?.(0, 0); scrollTo(0, 0); }
 
@@ -2630,7 +2631,7 @@ function saveProfileSoon() {
 }
 
 // ================= FEATURES (v1.4) =================
-const APP_VERSION = '3.7';
+const APP_VERSION = '3.8';
 // ---------- diagnostics ----------
 const ERRLOG = [];
 addEventListener('error', e => { ERRLOG.push(new Date().toISOString() + ' ' + (e.message || 'error') + ' @' + (e.lineno || '')); if (ERRLOG.length > 30) ERRLOG.shift(); });
@@ -4659,6 +4660,26 @@ window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude
 })();
 setTimeout(() => lib('out').catch(() => { }), 2500);
 }
+
+// ================= AUTO UPDATE (v3.8) =================
+// The website reloads itself when a newer version is on the server; the phone app offers the new APK.
+(function upd() {
+  const c = window.GEMCLOUD; if (!c || !c.site) return;
+  const newer = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) > (y[i] || 0)) return true; if ((x[i] || 0) < (y[i] || 0)) return false; } return false; };
+  async function check() {
+    try {
+      const r = await fetch(c.site.replace(/\/?$/, '/') + 'version.json?t=' + Date.now(), { cache: 'no-store' }); if (!r.ok) return;
+      const j = await r.json(); if (!newer(j.v, APP_VERSION)) return;
+      if (!APP) { try { if (sessionStorage.getItem('gem-upd') === j.v) return; sessionStorage.setItem('gem-upd', j.v); } catch (e) { } try { save(); } catch (e) { } location.replace(location.pathname + '?v=' + j.v + location.hash); return; }
+      if (document.getElementById('updbar')) return;
+      const b = document.createElement('div'); b.id = 'updbar'; b.className = 'updbar';
+      b.innerHTML = `<span>New version ${esc(j.v)} is ready (you have ${APP_VERSION}).</span><a class="btn sm pri" href="${esc(c.apk || c.site)}" target="_blank" rel="noopener">Download update</a><button class="iconbtn" aria-label="Close">${ic('x')}</button>`;
+      b.querySelector('button').onclick = () => b.remove(); document.body.appendChild(b);
+    } catch (e) { }
+  }
+  setTimeout(check, 1500); setInterval(check, 5 * 60 * 1000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
+})();
 
 </script>
 </body>
