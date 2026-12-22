@@ -347,6 +347,11 @@ textarea{resize:vertical;line-height:1.45}
 
 <style>
 /* documents */
+.reqform{padding:18px 20px;margin-bottom:18px}.reqform h3{margin:0 0 4px;font-size:16px}
+.rqsec{border-top:1px solid var(--line);padding:4px 0}.rqsec summary{cursor:pointer;font-weight:600;padding:10px 0}.rqb{padding:4px 0 14px}
+.grid3{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px 14px;margin-bottom:10px}
+.rqrow{display:grid;grid-template-columns:90px 1.4fr 1.2fr 1.2fr 70px 100px 110px 36px;gap:8px;align-items:end;padding:8px 0;border-bottom:1px dashed var(--line)}
+@media(max-width:900px){.rqrow{grid-template-columns:1fr 1fr}.rqrow .iconbtn{justify-self:start}}
 .reqcard{padding:18px 20px;margin-bottom:18px}.reqcard h3{margin:0 0 10px;font-size:16px}
 .reqlist{margin:0;padding:0;list-style:none;counter-reset:rq}.reqlist li{counter-increment:rq;display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
 .reqlist li:first-child{border-top:0}.reqlist li>div{flex:1 1 280px;min-width:0}.reqlist li>div::before{content:counter(rq) ". ";font-weight:700;color:var(--acc)}
@@ -1979,28 +1984,34 @@ const lastFYs = () => { const d = new Date(), y = d.getMonth() >= 3 ? d.getFullY
 const bidQtyNum = () => { const q = parseFloat(String(S.facts?.qty || '').replace(/,/g, '')); if (q) return q; const t = S.specs.reduce((a, s) => a + (parseFloat((s.cl.find(c => /^Quantity:/i.test(c.text)) || {}).text?.replace(/[^\d.]/g, '')) || 0), 0); return t || 0; };
 const subj = what => P(`Subject: ${what} – GeM Bid No. ${v(S.b.bidNo)}`, true);
 const certHead = t => [lh(), refRow(), toBuyer(), { t: 'h', text: t }, subj(t)];
+
+const RQD = () => { const p = S.p; p.rq = p.rq || {}; const r = p.rq; r.to = r.to || {}; r.oto = r.oto || {}; r.orders = r.orders || []; r.ca = r.ca || {}; r.txt = r.txt || {}; return r; };
+const inrS = x => { const n = parseFloat(String(x || '').replace(/,/g, '')); return n ? n.toLocaleString('en-IN') : (x || ''); };
+const toRows = m => { const fys = lastFYs(), vals = fys.map(fy => parseFloat(String(m[fy] || '').replace(/,/g, '')) || 0), got = vals.filter(Boolean); return fys.map((fy, i) => [i + 1, fy, inrS(m[fy])]).concat([['', 'Average annual turnover', got.length ? Math.round(got.reduce((a, b) => a + b, 0) / got.length).toLocaleString('en-IN') : '']]); };
+const ordRows = (n, cols) => { const o = RQD().orders.filter(x => Object.values(x).some(v => String(v || '').trim())); const rows = o.map((x, i) => [i + 1, ...cols.map(c => c === 'value' ? inrS(x[c]) : (x[c] || ''))]); while (rows.length < n) rows.push([rows.length + 1, ...cols.map(() => '')]); return rows; };
+const rqTxt = (k, def) => { const t = RQD().txt[k]; return t != null && t.trim() ? t : def; };
 function rqExperience() {
   const p = S.p, yrs = S.facts?.experience || '';
   return [...certHead('Experience certificate'),
-    P(`We, M/s ${v(p.co)}${p.gemId ? ` (GeM Seller ID: ${p.gemId})` : ''}, hereby certify that we have been in the business of supply of ${v(S.b.items)} and similar products since ${v(p.inception)}${yrs ? `, which meets the experience of ${yrs.replace(/\s*\(s\)/i, 's').replace(/Years?s/i, 'years')} asked for in the bid` : ''}.`),
+    P(rqTxt('exp', `We, M/s ${v(p.co)}${p.gemId ? ` (GeM Seller ID: ${p.gemId})` : ''}, hereby certify that we have been in the business of supply of ${v(S.b.items)} and similar products since ${v(p.inception)}${yrs ? `, which meets the experience of ${yrs.replace(/\s*\(s\)/i, 's').replace(/Years?s/i, 'years')} asked for in the bid` : ''}.`)),
     P('Details of regular supply of same / similar category products to Central / State Government organisations, PSUs or public listed companies in the last three financial years:'),
-    { t: 'table', w: [7, 12, 27, 20, 20, 14], head: ['S. No.', 'Financial year', 'Buyer organisation', 'Contract / order no. & date', 'Items supplied', 'Value (Rs.)'], rows: lastFYs().map((fy, i) => [i + 1, fy, '', '', '', '']) },
+    { t: 'table', w: [7, 12, 27, 20, 20, 14], head: ['S. No.', 'Financial year', 'Buyer organisation', 'Contract / order no. & date', 'Items supplied', 'Value (Rs.)'], rows: ordRows(3, ['fy', 'buyer', 'no', 'items', 'value']) },
     P('Copies of the contracts / supply orders and invoices for each year are enclosed.'),
     P('We certify that the above information is true and correct. If any of it is found to be false, our bid may be rejected and action taken as per GeM terms.'), sign()];
 }
 function rqPast() {
   const p = S.p, pc = parseFloat(String(S.facts?.pastPerf || '').replace(/[^\d.]/g, '')) || 0, q = bidQtyNum(), need = pc && q ? Math.ceil(q * pc / 100) : 0;
   return [...certHead('Past performance statement'),
-    P(`We, M/s ${v(p.co)}, certify that we${p.oem && p.oem !== p.co ? ` / our OEM M/s ${p.oem}` : ''} have supplied same or similar category products to Central / State Government organisations / PSUs / public listed companies in at least one of the last three financial years (${lastFYs().join(', ')}), as under${need ? `. Required: ${pc}% of bid quantity (${q}) = ${need} units in one financial year` : ''}.`),
-    { t: 'table', w: [6, 22, 18, 22, 10, 12, 10], head: ['S. No.', 'Buyer organisation & address', 'Contract / order no. & date', 'Items supplied', 'Qty', 'Value (Rs.)', 'Date of completion'], rows: [1, 2, 3, 4, 5].map(i => [i, '', '', '', '', '', '']) },
+    P(rqTxt('past', `We, M/s ${v(p.co)}, certify that we${p.oem && p.oem !== p.co ? ` / our OEM M/s ${p.oem}` : ''} have supplied same or similar category products to Central / State Government organisations / PSUs / public listed companies in at least one of the last three financial years (${lastFYs().join(', ')}), as under${need ? `. Required: ${pc}% of bid quantity (${q}) = ${need} units in one financial year` : ''}.`)),
+    { t: 'table', w: [6, 22, 18, 22, 10, 12, 10], head: ['S. No.', 'Buyer organisation & address', 'Contract / order no. & date', 'Items supplied', 'Qty', 'Value (Rs.)', 'Date of completion'], rows: ordRows(4, ['buyer', 'no', 'items', 'qty', 'value', 'done']) },
     P('Copies of the above contracts / orders along with invoices and proof of delivery are enclosed.'),
     P('We certify that the above information is true. We understand that the bid is liable to be rejected if any of it is found to be false.'), sign()];
 }
 function rqTurnover() {
   const p = S.p, req = S.facts?.turnover;
   return [...certHead('Annual turnover statement'),
-    P(`We, M/s ${v(p.co)}${p.pan ? ` (PAN: ${p.pan})` : ''}${p.gst ? `, GSTIN ${p.gst}` : ''}, hereby declare our annual turnover for the last three financial years as under${req ? ` (required in the bid: ${req})` : ''}:`),
-    { t: 'table', w: [10, 40, 50], head: ['S. No.', 'Financial year', 'Turnover (Rs.)'], rows: lastFYs().map((fy, i) => [i + 1, fy, '']).concat([['', 'Average annual turnover', '']]) },
+    P(rqTxt('to', `We, M/s ${v(p.co)}${p.pan ? ` (PAN: ${p.pan})` : ''}${p.gst ? `, GSTIN ${p.gst}` : ''}, hereby declare our annual turnover for the last three financial years as under${req ? ` (required in the bid: ${req})` : ''}:`)),
+    { t: 'table', w: [10, 40, 50], head: ['S. No.', 'Financial year', 'Turnover (Rs.)'], rows: toRows(RQD().to) },
     P('Audited balance sheets / CA certificate for the above years are enclosed.'), sign()];
 }
 function rqCA() {
@@ -2008,22 +2019,22 @@ function rqCA() {
   return [{ t: 'sub', text: "(To be given on the Chartered Accountant's letterhead)" }, refRow(), { t: 'h', text: 'Certificate of annual turnover' },
     P('TO WHOMSOEVER IT MAY CONCERN', true),
     P(`This is to certify that the annual turnover of M/s ${v(p.co)}, ${v(addr1())}${p.pan ? `, PAN ${p.pan}` : ''}${p.gst ? `, GSTIN ${p.gst}` : ''}, as per the audited financial statements for the last three financial years is as under:`),
-    { t: 'table', w: [10, 40, 50], head: ['S. No.', 'Financial year', 'Turnover (Rs.)'], rows: lastFYs().map((fy, i) => [i + 1, fy, '']).concat([['', 'Average annual turnover', '']]) },
+    { t: 'table', w: [10, 40, 50], head: ['S. No.', 'Financial year', 'Turnover (Rs.)'], rows: toRows(RQD().to) },
     P(`This certificate is issued at the request of the firm for submission against GeM Bid No. ${v(S.b.bidNo)}.`),
-    P('For ____________________ Chartered Accountants\nFirm Registration No.: ____________\n\n\n(Signature & seal)\nName: ____________________\nMembership No.: ____________\nUDIN: ____________________\nPlace: ____________   Date: ____________')];
+    (c => P(`For ${c.firm || '____________________'} Chartered Accountants\nFirm Registration No.: ${c.frn || '____________'}\n\n\n(Signature & seal)\nName: ${c.name || '____________________'}\nMembership No.: ${c.mno || '____________'}\nUDIN: ${c.udin || '____________________'}\nPlace: ${c.place || '____________'}   Date: ____________`))(RQD().ca)];
 }
 function rqOEMTurnover() {
   const p = S.p, req = S.facts?.oemTurnover;
   return [lh(true), refRow(), toBuyer(), { t: 'h', text: 'OEM annual turnover certificate' }, subj('OEM annual turnover'),
     P(`We, M/s ${v(p.oem || p.co)}${p.oemAddr ? ', ' + p.oemAddr.replace(/\s*\n\s*/g, ', ') : ''}, the Original Equipment Manufacturer (OEM) of the products offered by M/s ${v(p.co)} in the above bid, hereby certify our annual turnover for the last three financial years${req ? ` (required in the bid: ${req})` : ''}:`),
-    { t: 'table', w: [10, 40, 50], head: ['S. No.', 'Financial year', 'Turnover (Rs.)'], rows: lastFYs().map((fy, i) => [i + 1, fy, '']).concat([['', 'Average annual turnover', '']]) },
+    { t: 'table', w: [10, 40, 50], head: ['S. No.', 'Financial year', 'Turnover (Rs.)'], rows: toRows(RQD().oto) },
     P('Certified by our Chartered Accountant (name, membership no. and UDIN): ______________________________'),
     P('Audited balance sheets / CA certificate are enclosed.'), sign(true)];
 }
 function rqBoQ() {
   const rows = S.specs.map((s, i) => { const q = (s.cl.find(c => /^Quantity:/i.test(c.text)) || {}).text || ''; return [i + 1, s.name, q.replace(/^Quantity:\s*/i, ''), s.make || '', 'Complied']; });
   return [...certHead('Compliance of BoQ specification'),
-    P(`We, M/s ${v(S.p.co)}, confirm that the items offered by us comply in full with the BoQ / specifications of the above bid, as under:`),
+    P(rqTxt('boq', `We, M/s ${v(S.p.co)}, confirm that the items offered by us comply in full with the BoQ / specifications of the above bid, as under:`)),
     { t: 'table', w: [8, 40, 14, 22, 16], head: ['S. No.', 'Item (as per BoQ)', 'Quantity', 'Offered brand / make', 'Compliance'], rows },
     P('Supporting documents (brochure / catalogue / test reports of the offered products) are enclosed.'),
     P('We confirm there is no deviation from the BoQ specifications.'), sign()];
@@ -2057,12 +2068,44 @@ function syncReqDocs() {
   const seen = new Set();
   reqList().forEach((r, i) => { if (!r.fn || seen.has(r.title)) return; seen.add(r.title); DOCS['rq' + i] = [r.title, r.fn]; DDESC['rq' + i] = 'Asked in the bid: ' + r.d.text; });
 }
+
+// Details form for the required documents (saved with the business, so the next bid reuses them)
+function reqForm() {
+  const l = reqList(); if (!l.some(r => r.fn)) return '';
+  const r = RQD(), fys = lastFYs(), has = re => l.some(x => re.test(x.d.text));
+  const fy3 = (m, key) => `<div class="grid3">${fys.map(fy => `<label class="fld"><span>FY ${fy} (Rs.)</span><input inputmode="decimal" data-rq="${key}" data-rk="${fy}" value="${esc(m[fy] || '')}" placeholder="e.g. 2500000"></label>`).join('')}</div>`;
+  const oc = [['fy', 'FY', '2025-26'], ['buyer', 'Buyer organisation', 'e.g. Station HQ Bangalore'], ['no', 'Order no. & date', 'GEMC-… dt …'], ['items', 'Items supplied', 'Housekeeping items'], ['qty', 'Qty', '150'], ['value', 'Value (Rs.)', '45000'], ['done', 'Completed on', '15-03-2026']];
+  const sec = (id, title, body, open) => `<details class="rqsec" id="rqs-${id}"${open ? ' open' : ''}><summary>${title}</summary><div class="rqb">${body}</div></details>`;
+  const txt = (k, label) => `<label class="fld wide"><span>${label} <small class="muted">(leave empty to use the standard wording)</small></span><textarea rows="3" data-rq="txt" data-rk="${k}">${esc(r.txt[k] || '')}</textarea></label>`;
+  return `<section class="card reqform"><h3>Fill the details for these documents</h3><p class="hint">What you type here goes straight into the documents above and is kept for your next bids. You can also change anything in the Word file after downloading.</p>
+  ${has(/turnover|balance sheet|\bCA\b/i) ? sec('to', 'Your turnover (last 3 years)', fy3(r.to, 'to') + txt('to', 'Wording of the turnover statement'), true) : ''}
+  ${has(/oem.{0,20}turnover/i) ? sec('oto', 'OEM turnover (last 3 years)', fy3(r.oto, 'oto') + `<p class="hint">OEM name and address come from Account → OEM details${S.p.oem ? ' (now: ' + esc(S.p.oem) + ')' : ''}.</p>`) : ''}
+  ${has(/experience|past performance/i) ? sec('ord', 'Past government orders (experience and past performance)', `<div class="rqord">${r.orders.map((o, i) => `<div class="rqrow">${oc.map(([k, n, ph]) => `<label class="fld"><span>${n}</span><input data-rq="ord" data-ri="${i}" data-rk="${k}" value="${esc(o[k] || '')}" placeholder="${esc(ph)}"></label>`).join('')}<button class="iconbtn" data-rqdel="${i}" aria-label="Remove order ${i + 1}">${ic('x')}</button></div>`).join('') || '<p class="hint">No orders added yet. The tables print with empty rows to fill by hand.</p>'}</div>
+    <button class="btn sm" data-rqadd="1">${ic('plus')} Add order</button>${txt('exp', 'Wording of the experience certificate')}${txt('past', 'Wording of the past performance statement')}`) : ''}
+  ${has(/\bCA\b|chartered accountant|balance sheet/i) ? sec('ca', 'Chartered Accountant details', `<div class="grid3">${[['firm', 'CA firm name'], ['frn', 'Firm registration no.'], ['name', 'CA name'], ['mno', 'Membership no.'], ['udin', 'UDIN'], ['place', 'Place']].map(([k, n]) => `<label class="fld"><span>${n}</span><input data-rq="ca" data-rk="${k}" value="${esc(r.ca[k] || '')}"></label>`).join('')}</div>`) : ''}
+  ${has(/boq|bill of quantit|compliance of .*specification/i) ? sec('boq', 'Brand you quote for each item', `<div class="grid3">${S.specs.map((s, i) => `<label class="fld"><span>${i + 1}. ${esc(s.name)}</span><input data-si="${i}" data-f="make" value="${esc(s.make || '')}" placeholder="Brand / make"></label>`).join('')}</div>${txt('boq', 'Wording of the BoQ compliance statement')}`) : ''}
+  </section>`;
+}
+document.addEventListener('input', e => {
+  const t = e.target, d = t.dataset; if (!d.rq) return;
+  const r = RQD();
+  if (d.rq === 'ord') r.orders[+d.ri][d.rk] = t.value; else r[d.rq][d.rk] = t.value;
+  saveProfileSoon(); VER++; clearTimeout(reqForm._t); reqForm._t = setTimeout(() => { if (drawer) renderDrawer(); }, 250);
+});
+document.addEventListener('click', e => {
+  const a = e.target.closest('[data-rqadd],[data-rqdel],[data-rqedit]'); if (!a) return;
+  const r = RQD();
+  if (a.dataset.rqadd) { r.orders.push({ fy: lastFYs()[2] }); saveProfileSoon(); render(); setTimeout(() => { const el = $('rqs-ord'); if (el) { el.open = true; el.scrollIntoView({ block: 'center' }); } }, 30); }
+  else if (a.dataset.rqdel) { r.orders.splice(+a.dataset.rqdel, 1); saveProfileSoon(); render(); setTimeout(() => { const el = $('rqs-ord'); if (el) el.open = true; }, 30); }
+  else { const el = $('rqs-' + a.dataset.rqedit); if (el) { el.open = true; el.scrollIntoView({ behavior: 'smooth', block: 'start' }); el.querySelector('input,textarea')?.focus(); } }
+});
+const RQSEC = [[/\bCA\b|chartered accountant|balance sheet/i, 'ca'], [/oem.{0,20}turnover/i, 'oto'], [/turnover/i, 'to'], [/experience|past performance/i, 'ord'], [/boq|bill of quantit|compliance of .*specification/i, 'boq']];
 function reqCard() {
   const l = reqList(); if (!l.length) return '';
   return `<section class="card reqcard"><h3>Documents this bid asks for <span class="cnt">${l.length}</span></h3>
   <ol class="reqlist">${l.map(r => { const k = r.fn ? Object.keys(DOCS).find(x => x.startsWith('rq') && DOCS[x][0] === r.title) : null; const have = r.own && LIB.some(x => x.type === r.own);
     return `<li><div><b>${esc(r.d.text)}</b><small>${r.fn ? 'We made it for you: ' + esc(r.title) : have ? 'Upload your own copy · found in your Library' : 'Upload your own copy (scan of your certificate)'}</small></div>
-    <span class="row">${k ? `<button class="btn sm" data-preview="${k}">${ic('eye')} Preview</button><button class="btn sm" data-dl="${k}" data-fmt="docx">Word</button><button class="btn sm" data-dl="${k}" data-fmt="pdf">PDF</button>` : `<button class="btn sm" data-go="library">${have ? 'Open Library' : 'Add to Library'}</button>`}</span></li>`; }).join('')}</ol></section>`;
+    <span class="row">${k && RQSEC.find(x => x[0].test(r.d.text)) ? `<button class="btn sm" data-rqedit="${RQSEC.find(x => x[0].test(r.d.text))[1]}">${ic('lh')} Fill details</button>` : ''}${k ? `<button class="btn sm" data-preview="${k}">${ic('eye')} Preview</button><button class="btn sm" data-dl="${k}" data-fmt="docx">Word</button><button class="btn sm" data-dl="${k}" data-fmt="pdf">PDF</button>` : `<button class="btn sm" data-go="library">${have ? 'Open Library' : 'Add to Library'}</button>`}</span></li>`; }).join('')}</ol></section>${reqForm()}`;
 }
 function vDocs() {
   if (!hasBid()) return `<div class="empty big card">${ic('docs', 'big')}<h3>No bid loaded</h3><p>Upload a bid to generate its documents.</p><label class="btn pri" for="file">${ic('up')} Upload bid PDF</label></div>`;
@@ -2416,7 +2459,7 @@ function saveProfileSoon() {
 }
 
 // ================= FEATURES (v1.4) =================
-const APP_VERSION = '3.2';
+const APP_VERSION = '3.3';
 // ---------- diagnostics ----------
 const ERRLOG = [];
 addEventListener('error', e => { ERRLOG.push(new Date().toISOString() + ' ' + (e.message || 'error') + ' @' + (e.lineno || '')); if (ERRLOG.length > 30) ERRLOG.shift(); });
