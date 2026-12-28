@@ -363,6 +363,13 @@ textarea{resize:vertical;line-height:1.45}
 .edfix{font-size:12.5px;color:var(--muted);border:1px dashed var(--line);border-radius:7px;padding:7px 10px}
 .addbox{display:flex;flex-wrap:wrap;gap:10px;align-items:end}.addbox .fld{flex:1 1 220px;margin:0}
 .updbar{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:9999;display:flex;gap:10px;align-items:center;background:var(--card,#fff);color:var(--ink);border:2px solid var(--acc);border-radius:12px;padding:10px 14px;box-shadow:0 8px 30px rgba(0,0,0,.2);max-width:92vw;flex-wrap:wrap}
+.aibar{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:12px 16px;border-radius:12px;background:color-mix(in srgb,var(--acc) 9%,var(--card,#fff));border:1px solid color-mix(in srgb,var(--acc) 30%,transparent);margin-bottom:14px}
+.aibar>span{flex:1 1 300px;display:flex;gap:8px;align-items:center}.aibar svg{flex:none}.aibar small{color:var(--muted);flex-basis:100%}.aibar.err{background:color-mix(in srgb,#dc2626 8%,var(--card,#fff));border-color:#fca5a5}.aibar.run span::after{content:'';width:14px;height:14px;border:2px solid var(--acc);border-right-color:transparent;border-radius:50%;animation:spin 1s linear infinite;flex:none}
+@keyframes spin{to{transform:rotate(360deg)}}
+.chkcard{padding:16px 20px;margin-bottom:18px;border-left:5px solid #16a34a}.chkcard.bad{border-left-color:#dc2626}.chkcard .cb-h{display:flex;gap:12px;justify-content:space-between;align-items:center;flex-wrap:wrap}.chkcard .cb-h b{display:block;font-size:16px}.chkcard .cb-h span{color:var(--muted);font-size:13px}
+.chksum{margin:10px 0 0}.chklist{list-style:none;margin:10px 0 0;padding:0}.chklist li{display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-top:1px solid var(--line)}.chklist li>div{flex:1}.chklist small{display:block;color:var(--muted);margin-top:2px}.chklist .tag{text-transform:uppercase;font-size:10.5px;min-width:58px;text-align:center}
+.aitag{font-style:normal;font-size:11px;font-weight:700;color:var(--acc);border:1px solid var(--acc);border-radius:6px;padding:0 5px}
+.reqform .cb-h{display:flex;gap:12px;justify-content:space-between;align-items:flex-start;flex-wrap:wrap}.reqform .note ul{margin:6px 0 0;padding-left:18px}
 .slotcard{padding:18px 20px;margin-bottom:18px;border:2px solid var(--acc)}.slotcard .cb-h{display:flex;gap:14px;justify-content:space-between;align-items:center;flex-wrap:wrap;margin-bottom:8px}.slotcard .cb-h b{display:block;font-size:16px}.slotcard .cb-h span{color:var(--muted);font-size:13.5px}.warnt{color:#b45309;font-weight:600}
 .reqcard{padding:18px 20px;margin-bottom:18px}.reqcard h3{margin:0 0 10px;font-size:16px}
 .reqlist{margin:0;padding:0;list-style:none;counter-reset:rq}.reqlist li{counter-increment:rq;display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
@@ -1792,13 +1799,13 @@ async function handleFiles(files) {
     S.readInfo = { pages: pages.length, lines: r.lineCount, ms: Math.round(performance.now() - t0), files: files.length };
     if (r.lineCount < 15) {
       S.src = files.map(f => f.name).join(', ');
-      if (aiOn() && (!OWNKEY || cfg().aikey)) { busy(null); applyParse({ meta: {}, docs: [], specs: [], atc: [], found: {}, formats: [], lineCount: 0 }, files.map(f => f.name).join(', ')); S.raw = []; return runAI(true); }
+      if (aiReady()) { busy(null); applyParse({ meta: {}, docs: [], specs: [], atc: [], found: {}, formats: [], lineCount: 0 }, files.map(f => f.name).join(', ')); S.raw = []; return runAI(true); }
       return status('This looks like a scanned PDF with no text. Deep AI analysis can read it' + (APP ? ' once you add your API key in Account → Settings' : ' if you turn it on in Account → Settings') + ', or paste the bid text on Home.', true, true);
     }
     const info = S.readInfo; applyParse(r, files.map(f => f.name).join(', ')); S.raw = pages; S.readInfo = info;
     S.sample = false; S.view = 'docs'; S.step = 'details'; drawer = null; render(); save();
-    status(`Quick read: ${pages.length} pages in ${(info.ms / 1000).toFixed(1)} s.${aiOn() && (!OWNKEY || cfg().aikey) ? ' Starting the deep analysis…' : ''}`);
-    if (aiOn() && (!OWNKEY || cfg().aikey)) setTimeout(() => runAI(false), 300);
+    status(`Quick read: ${pages.length} pages in ${(info.ms / 1000).toFixed(1)} s.${aiReady() ? ' Starting the deep analysis…' : ''}`);
+    if (aiReady()) setTimeout(() => runAI(false), 300);
   } catch (e) { busy(null); status('Could not read this PDF: ' + e.message, true); }
 }
 
@@ -1844,6 +1851,7 @@ const IC = {
   plus: '<path d="M12 5v14M5 12h14"/>',
   save: '<path d="M5 3h11l3 3v15H5z"/><path d="M8 3v6h8V3"/><rect x="8" y="13" width="8" height="5"/>',
   search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',
+  spark: '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 15l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7z"/>',
   word: '<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/><path d="m9 12 1.5 6 1.5-4 1.5 4 1.5-6"/>',
   pdf: '<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/><path d="M9 17v-5h1.5a1.5 1.5 0 0 1 0 3H9"/>',
   zip: '<path d="M7 3h10v18H7z"/><path d="M12 3v2m0 2v2m0 2v2"/><rect x="10.5" y="14" width="3" height="4" rx="1"/>',
@@ -2124,7 +2132,9 @@ function reqForm() {
   const oc = [['fy', 'FY', '2025-26'], ['buyer', 'Buyer organisation', 'e.g. Station HQ Bangalore'], ['no', 'Order no. & date', 'GEMC-… dt …'], ['items', 'Items supplied', 'Housekeeping items'], ['qty', 'Qty', '150'], ['value', 'Value (Rs.)', '45000'], ['done', 'Completed on', '15-03-2026']];
   const sec = (id, title, body, open) => `<details class="rqsec" id="rqs-${id}"${open ? ' open' : ''}><summary>${title}</summary><div class="rqb">${body}</div></details>`;
   const txt = (k, label) => `<label class="fld wide"><span>${label} <small class="muted">(leave empty to use the standard wording)</small></span><textarea rows="3" data-rq="txt" data-rk="${k}">${esc(r.txt[k] || '')}</textarea></label>`;
-  return `<section class="card reqform"><h3>Fill the details for these documents</h3><p class="hint">What you type here goes straight into the documents above and is kept for your next bids. You can also change anything in the Word file after downloading.</p>
+  return `<section class="card reqform" id="reqform"><div class="cb-h"><div><h3>Fill the details for these documents</h3><p class="hint">What you type here goes straight into the documents above and is kept for your next bids. You can also change anything in the Word file after downloading.</p></div>${aiReady() ? `<button class="btn pri" data-aifill="1">${ic('spark')} Fill with AI</button>` : ''}</div>
+  ${S.aiFill?.notes?.length ? `<div class="note warn"><b>AI notes:</b><ul>${S.aiFill.notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul></div>` : ''}
+  ${sec('prod', 'Products and brands you supply (helps AI fill the BoQ)', `<label class="fld wide"><span>One per line: item type – brand / model</span><textarea rows="4" data-rq="root" data-rk="products" placeholder="Toilet cleaner – Harpic 500 ml\nFloor cleaner – Lizol 975 ml\nDuster cloth – local, cotton 40x40 cm">${esc(r.products || '')}</textarea></label>`, !r.products)}
   ${has(/turnover|balance sheet|\bCA\b/i) ? sec('to', 'Your turnover (last 3 years)', fy3(r.to, 'to', 'basis') + txt('to', 'Wording of the turnover certificate'), true) : ''}
   ${has(/oem.{0,20}turnover/i) ? sec('oto', 'OEM turnover (last 3 years)', fy3(r.oto, 'oto', 'obasis') + `<label class="fld"><span>OEM GSTIN</span><input data-rq="root" data-rk="oemGst" value="${esc(r.oemGst || '')}"></label><p class="hint">OEM name and address come from Account → OEM details${S.p.oem ? ' (now: ' + esc(S.p.oem) + ')' : ''}.</p>`) : ''}
   ${has(/experience|past performance/i) ? sec('ord', 'Past government orders (experience and past performance)', `<div class="rqord">${r.orders.map((o, i) => `<div class="rqrow">${oc.map(([k, n, ph]) => `<label class="fld"><span>${n}</span><input data-rq="ord" data-ri="${i}" data-rk="${k}" value="${esc(o[k] || '')}" placeholder="${esc(ph)}"></label>`).join('')}<button class="iconbtn" data-rqdel="${i}" aria-label="Remove order ${i + 1}">${ic('x')}</button></div>`).join('') || '<p class="hint">No orders added yet. The tables print with empty rows to fill by hand.</p>'}</div>
@@ -2220,7 +2230,7 @@ function slotsCard() {
   const sl = gemSlots(); if (!sl.length) return '';
   const kinds = docKeys().filter(k => k !== 'fmts').map(k => [k, DOCS[k][0]]);
   return `<section class="card slotcard" id="gemfiles"><div class="cb-h"><div><b>Files for GeM upload <span class="tag">v${APP_VERSION}</span></b><span>One PDF for each upload box on GeM’s “Upload Documents” page, with the same name. Your library certificates are added inside the right file.</span></div>
-  <button class="btn pri lg" data-slotall="1">${ic('zip')} Download all ${sl.length} files</button></div>
+  <span class="row"><button class="btn lg" data-chkrun="1">${ic('search')} Check before upload</button><button class="btn pri lg" data-slotall="1">${ic('zip')} Download all ${sl.length} files</button></span></div>
   <ol class="reqlist">${sl.map((s, i) => { const parts = [...s.gen.map(g => g[0]), ...s.files.map(f => f.name)], miss = (s.need || []).filter(n => !s.files.some(f => libName(f.type) === n));
     return `<li><div><b>${esc(s.name)}</b><small>${parts.length ? 'Inside: ' + esc(parts.join(' + ')) : 'Nothing yet: add your file in Library'}${miss.length ? ` · <span class="warnt">add to Library: ${esc(miss.join(', '))}</span>` : ''}</small></div>
     <span class="row">${miss.length || !parts.length ? `<button class="btn sm" data-go="library">${ic('up')} Library</button>` : ''}${s.gen[0] ? `<button class="btn sm" data-editdoc="${s.gen[0][1]}">${ic('lh')} Edit</button>` : ''}<button class="btn sm pri" data-slot="${i}"${parts.length ? '' : ' disabled'}>${ic('pdf')} PDF</button>${s.custom ? `<button class="iconbtn" data-slotdel="${esc(s.name)}" aria-label="Remove ${esc(s.name)}">${ic('x')}</button>` : ''}</span></li>`; }).join('')}</ol>
@@ -2292,7 +2302,7 @@ function vDocs() {
   if (!hasBid()) return `<div class="empty big card">${ic('docs', 'big')}<h3>No bid loaded</h3><p>Upload a bid to generate its documents.</p><label class="btn pri" for="file">${ic('up')} Upload bid PDF</label></div>`;
   const ks = docKeys();
   const info = { letter: '', checklist: `${S.docs.length} documents`, und: `${UND.filter(u => S.und[u.k]?.on).length} undertakings`, comp: `${S.specs.reduce((a, s) => a + s.cl.length, 0)} clauses · ${S.atc.length} ATC`, fmts: `${(S.fmts || []).filter(f => f.on).length} formats` };
-  return `${slotsCard()}${reqCard()}<section class="card allbar"><div><b>Download everything</b><span>Word and PDF of every document, in one ZIP file${S.fmts?.length ? ', with each buyer format as its own file' : ''}.</span></div><button class="btn pri lg" data-dl="all">${ic('zip')} Download all (ZIP)</button></section>
+  return `${aiDocsBar()}${slotsCard()}${checkCard()}${reqCard()}<section class="card allbar"><div><b>Download everything</b><span>Word and PDF of every document, in one ZIP file${S.fmts?.length ? ', with each buyer format as its own file' : ''}.</span></div><button class="btn pri lg" data-dl="all">${ic('zip')} Download all (ZIP)</button></section>
   ${combinedCard()}
   ${S.p.co ? '' : `<button class="note" data-go="account">${ic('account')} Your firm name is empty, so documents show blanks. Fill in your account ${ic('arrow')}</button>`}
   <div class="dgrid">${ks.map(k => { const bl = blanksIn(k); return `<article class="card dcard">
@@ -2642,7 +2652,7 @@ function saveProfileSoon() {
 }
 
 // ================= FEATURES (v1.4) =================
-const APP_VERSION = '3.9';
+const APP_VERSION = '4.0';
 // ---------- diagnostics ----------
 const ERRLOG = [];
 addEventListener('error', e => { ERRLOG.push(new Date().toISOString() + ' ' + (e.message || 'error') + ' @' + (e.lineno || '')); if (ERRLOG.length > 30) ERRLOG.shift(); });
@@ -3219,7 +3229,8 @@ function parseLoose(t) {
   const fixed = t.slice(0, lastGood).replace(/,\s*$/, '') + lastStack.reverse().join('');
   try { return JSON.parse(fixed); } catch (e) { throw new Error('the AI reply could not be read (' + e.message.slice(0, 60) + ')'); }
 }
-async function aiCall(prompt, images, signal) {
+async function aiCall(prompt, images, signal, kind) {
+  if (SRVAI()) return aiSrvCall(prompt, images, signal, kind || 'read', 'fast');
   const c = cfg(), MORE = 'Continue the JSON exactly where you stopped. Do not repeat anything and do not add any prose.';
   let text = '';
   if (OWNKEY) {
@@ -3298,7 +3309,7 @@ function mergeAI(o) {
   const have = S.docs.map(d => normV(d.text)), haveT = S.docs.map(d => toks(d.text));
   const similar = (a, b) => { if (!a.size || !b.size) return false; let n = 0; a.forEach(w => { if (b.has(w)) n++; }); return n / Math.min(a.size, b.size) >= 0.5; };
   (o.docs || []).forEach(d => { const name = str(d.name || d); if (!name) return; const n = normV(name), tk = toks(name + ' ' + str(d.quote));
-    if (!have.some(h => h.includes(n.slice(0, 16)) || n.includes(h.slice(0, 16))) && !haveT.some(h => similar(toks(name), h) || similar(tk, h))) { haveT.push(tk); const v = vq({ quote: d.quote }); S.docs.push({ text: name, src: 'Found by AI' + (v.verified ? ' · p.' + v.vpage : ''), st: 'Yes', pg: '', ai: true, verified: v.verified }); have.push(n); filled.push('document: ' + name); } });
+    if (!have.some(h => h.includes(n.slice(0, 16)) || n.includes(h.slice(0, 16))) && !haveT.some(h => similar(toks(name), h) || similar(tk, h))) { haveT.push(tk); const v = vq({ quote: d.quote }); S.docs.push({ text: name, src: d.seller === true && !S.docs.some(x => x.src === 'GeM bid document') ? 'GeM bid document' : 'Found by AI' + (v.verified ? ' · p.' + v.vpage : ''), st: 'Yes', pg: '', ai: true, verified: v.verified }); have.push(n); filled.push('document: ' + name); } });
   // specs / ATC: take AI's when it found clearly more
   const aiSpecs = (o.specs || []).map(s => ({ name: str(s.name) || 'Item', cl: (s.clauses || []).map((c, i) => ({ n: str(c.n) || String(i + 1), text: str(c.text), c: 'Complied', r: '', pg: '' })).filter(c => c.text) })).filter(s => s.cl.length);
   const nR = S.specs.reduce((a, s) => a + s.cl.length, 0), nA = aiSpecs.reduce((a, s) => a + s.cl.length, 0);
@@ -3326,24 +3337,24 @@ let aiBusy = false, aiAbort = null, aiTick = null;
 async function runAI(useImages) {
   if (aiBusy) return;
   if (!aiOn()) return status('Deep analysis is switched off in Account → Settings.', true);
-  if (OWNKEY && !cfg().aikey) { S.aiNeedKey = true; render(); return status('Add your Anthropic API key in Account → Settings to run the deep analysis.', true); }
+  if (!aiReady()) { S.aiNeedKey = true; render(); return status(CLOUD ? 'AI is not available for your login right now.' : 'Add your Anthropic API key in Account → Settings to run the deep analysis.', true); }
   aiBusy = true; aiAbort = new AbortController(); const t0 = Date.now();
-  const tick = () => { const s = (Date.now() - t0) / 1000; busy(`Deep analysis with AI… ${Math.round(s)} s (usually 20–60 s)`, Math.min(0.95, 0.3 + s / 70 * 0.65), true); };
+  const tick = () => { const s = (Date.now() - t0) / 1000; busy(`AI is reading the bid… ${Math.round(s)} s (usually 30–90 s)`, Math.min(0.95, 0.3 + s / 90 * 0.65), true); };
   tick(); aiTick = setInterval(tick, 500);
   try {
     const rawLen = (S.raw || []).reduce((a, pg) => a + pg.join(' ').replace(/[^A-Za-z0-9]/g, '').length, 0);
     const thin = !useImages && (rawLen < 1500 * Math.max(1, (S.raw || []).length) * 0.25 || Object.keys(S.facts || {}).length < 3);
     const imgs = useImages || thin ? await pdfImages(useImages ? 20 : 12) : null;
     const text = useImages ? '' : (S.raw || []).map((p, i) => `=== PAGE ${i + 1} ===\n` + p.join('\n')).join('\n').slice(0, 180000);
-    const prompt = DEEP_PROMPT + '\n\nBIDDER PROFILE:\n' + bidderContext() + (text ? '\n\nBID TEXT:\n' + text : '') + (imgs?.length ? '\n\nThe bid pages are also attached as images, in order' + (text ? '; the text above may be incomplete or garbled, so trust the images where they differ.' : '.') : '');
-    const out = await aiCall(prompt, imgs, aiAbort.signal);
+    const prompt = (SRVAI() ? READ_PROMPT() : DEEP_PROMPT) + '\n\nBIDDER PROFILE:\n' + bidderContext() + (text ? '\n\nBID TEXT:\n' + text : '') + (imgs?.length ? '\n\nThe bid pages are also attached as images, in order' + (text ? '; the text above may be incomplete or garbled, so trust the images where they differ.' : '.') : '');
+    const out = await aiCall(prompt, imgs, aiAbort.signal, 'read');
     if (!out || typeof out !== 'object') throw new Error('the AI reply was not readable');
     S.ai = mergeAI(out); S.ai.secs = Math.round((Date.now() - t0) / 1000); S.ai.images = !!useImages; S.aiError = '';
     S.sample = false; save(); render();
-    status(`Deep analysis done in ${S.ai.secs} s.${S.ai.conflicts.length ? ` ${S.ai.conflicts.length} value${S.ai.conflicts.length > 1 ? 's' : ''} need your choice.` : ''}`);
+    status(`AI read the bid in ${S.ai.secs} s: ${S.specs.length} items, ${S.atc.length} ATC terms, ${S.docs.length} documents.`);
   } catch (e) {
-    if (e && (e.name === 'AbortError' || /abort/i.test(e.message || ''))) status('Deep analysis cancelled. The quick results are still here.');
-    else { S.aiError = (e.message || e.code || 'unknown error'); status('Deep analysis failed: ' + S.aiError + '. The quick results are still here.', true); render(); }
+    if (e && (e.name === 'AbortError' || /abort/i.test(e.message || ''))) { status('AI reading stopped. The quick results are still here.'); render(); }
+    else { S.aiError = (e.message || e.code || 'unknown error'); status('AI reading failed: ' + S.aiError + '. The quick results are still here.', true); render(); }
   }
   clearInterval(aiTick); busy(null); aiBusy = false; aiAbort = null;
 }
@@ -3351,7 +3362,7 @@ function aiCard() {
   const A = S.ai;
   if (!A) {
     if (!aiOn()) return `<div class="aibar"><span>Deep AI analysis is off. Quick results only.</span><button class="btn sm" data-go="account" data-atab2="settings">Turn on</button></div>`;
-    if (OWNKEY && !cfg().aikey) return `<div class="aibar"><span>Add your Anthropic API key to get the deep analysis (about 30 s).</span><button class="btn sm" data-go="account" data-atab2="settings">Add key</button></div>`;
+    if (!aiReady()) return `<div class="aibar"><span>Add your Anthropic API key to get the deep analysis (about 30 s).</span><button class="btn sm" data-go="account" data-atab2="settings">Add key</button></div>`;
     return `<div class="aibar"><span>${aiBusy ? 'Deep analysis is running…' : S.aiError ? 'Deep analysis failed last time: ' + esc(S.aiError) : 'Run the deep AI analysis for a full, verified review (about 30 s).'}</span>${aiBusy ? '' : `<button class="btn sm pri" id="aibtn">Run deep analysis</button>`}</div>`;
   }
   const vb = o => A.images ? (o.quote ? '<span class="vf">From page image' + (o.page ? ' · p.' + esc(o.page) : '') + '</span>' : '') : o.quote ? (o.verified ? `<span class="vf ok" title="This quote was found in the PDF">${ic('check')} Verified${o.vpage ? ' · p.' + o.vpage : ''}</span>` : `<span class="vf no" title="This quote could not be found word for word in the PDF text">Not found in PDF – double-check</span>`) : '';
@@ -4087,7 +4098,7 @@ async function importContract(file) {
     const pages = await readPDF(new Uint8Array(await file.arrayBuffer()), (p, n) => busy(`Reading the contract… page ${p} of ${n}`, 0.1 + 0.4 * p / n));
     let c = parseContract(pages);
     const weak = !c.contractNo || !c.items.length || c.items.some(i => !i.unitPrice);
-    if (weak && aiOn() && (!OWNKEY || cfg().aikey) && c._text.length > 200) {
+    if (weak && aiReady() && c._text.length > 200) {
       busy('Checking the contract with AI…', 0.6);
       try { const a = await aiCall(CONTRACT_PROMPT + '\n\nCONTRACT TEXT:\n' + c._text.slice(0, 60000));
         ['contractNo', 'contractDate', 'bidNo', 'buyerDesig', 'buyerPhone', 'buyerEmail', 'buyerGst', 'dueDate', 'epbg', 'warrantyMonths'].forEach(k => { if (!c[k] && a[k]) c[k] = k.endsWith('Date') ? isoOf(a[k]) : String(a[k]); });
@@ -4512,7 +4523,7 @@ async function afterLogin() {
   hideLogin(); render();
   await pullBiz(); await pullBids(); await pullOrders(); await pullLib();
   if (!S.p.co && ME.tenant && BIZ.order.length === 1) { S.p.co = ME.tenant; saveProfileSoon(); }
-  liveOn(); render();
+  liveOn(); render(); aiUseLoad();
   if (ME.valid_till && ME.valid_till < todayISO()) status(`Your access ended on ${fmtDate(ME.valid_till)}. You can view your data but not change it. Contact your administrator to renew.`, true);
 }
 async function cloudLogin(user, pass) {
@@ -4530,6 +4541,7 @@ function cloudBar() {
 function cloudSettings() {
   if (!CLOUD || !ME) return '';
   return `<section class="card setrow"><h3>Your login</h3><p class="hint">Signed in as <b>${esc(ME.username)}</b> (${ROLE === 'staff' ? 'staff' : 'owner'}) for <b>${esc(ME.tenant)}</b>${ME.valid_till ? ` · access till ${fmtDate(ME.valid_till)}` : ''}. Your data syncs between the website and the phone app.</p>
+  ${SRVAI() ? `<p class="hint">${ic('spark')} AI is included with your login. ${esc(aiUseTxt() || 'AI runs this month: loading…')}</p>` : ''}
   ${ADMIN ? `<button class="note acc" data-go="admin">${ic('account')} Open the admin dashboard: customers and logins ${ic('arrow')}</button>` : ''}
   <div class="row"><input id="newpw" type="password" placeholder="New password (6+ characters)" autocomplete="new-password" aria-label="New password"><button class="btn sm" id="chpw">Change password</button><button class="btn sm" id="lgout2">Sign out</button></div></section>`;
 }
@@ -4540,6 +4552,7 @@ async function admLoad() {
   const [t, u, g] = await Promise.all([sb.from('tenants').select('*').order('created_at', { ascending: false }), sb.rpc('admin_users'), sb.rpc('admin_usage')]);
   if (t.error || u.error) throw (t.error || u.error);
   ADM.tenants = t.data; ADM.users = u.data || []; ADM.usage = g.data || [];
+  try { const r = await sb.rpc('admin_ai'); ADM.ai = r.error ? null : (r.data || []); } catch (e) { ADM.ai = null; }
 }
 const genPass = () => { const a = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let s = ''; const r = crypto.getRandomValues(new Uint32Array(10)); r.forEach(x => s += a[x % a.length]); return s; };
 const siteURL = () => (CLOUD && CLOUD.site) || location.origin + location.pathname;
@@ -4565,7 +4578,7 @@ function vAdmin() {
   <div class="admlist">${list.map(t => { const us = users(t.id), u0 = use(t.id), st = !t.active ? ['red', 'Switched off'] : t.valid_till && t.valid_till < today ? ['red', 'Expired'] : soon(t.valid_till) ? ['amber', `Ends in ${daysTo(t.valid_till)} days`] : ['green', 'Active'];
     const last = us.map(u => u.last_sign_in_at).filter(Boolean).sort().pop();
     return `<div class="card admc"><div class="admh"><div><b>${esc(t.name)}</b><span>${esc([t.contact, t.phone].filter(Boolean).join(' · ') || 'No contact saved')}</span><small>${us.length} login${us.length === 1 ? '' : 's'} · ${u0.records || 0} records · last sign-in ${last ? new Date(last).toLocaleDateString('en-IN') : 'never'}</small></div><em class="tag ${st[0]}">${st[1]}</em></div>
-    <div class="grid3"><label class="fld"><span>Access till</span><input type="date" data-atill="${t.id}" value="${esc(t.valid_till || '')}"></label><label class="fld"><span>Notes</span><input data-anotes="${t.id}" value="${esc(t.notes || '')}"></label>
+    <div class="grid3"><label class="fld"><span>Access till</span><input type="date" data-atill="${t.id}" value="${esc(t.valid_till || '')}"></label>${t.ai_limit != null ? `<label class="fld"><span>AI runs per month${ADM.ai ? ` · used ${(ADM.ai.find(x => x.tenant_id === t.id) || {}).used || 0}` : ''}</span><input type="number" min="0" step="1" data-ailim="${t.id}" value="${esc(t.ai_limit)}"></label>` : ''}<label class="fld"><span>Notes</span><input data-anotes="${t.id}" value="${esc(t.notes || '')}"></label>
     <div class="fld"><span>Quick extend</span><div class="row"><button class="btn sm" data-aext="${t.id}" data-m="1">+1 month</button><button class="btn sm" data-aext="${t.id}" data-m="12">+1 year</button><button class="btn sm${t.active ? '' : ' pri'}" data-aact="${t.id}">${t.active ? 'Switch off' : 'Switch on'}</button></div></div></div>
     <div class="admusers">${us.map(u => `<div class="admu"><span><b>${esc(u.username)}</b> <em class="tag ${u.role === 'staff' ? '' : 'acc'}">${u.role}</em>${u.active ? '' : ' <em class="tag red">off</em>'}</span><small>${u.last_sign_in_at ? 'last in ' + new Date(u.last_sign_in_at).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }) : 'never signed in'}</small>
       <span class="row"><button class="btn sm" data-apw="${u.user_id}">Reset password</button><button class="btn sm" data-auact="${u.user_id}">${u.active ? 'Switch off' : 'Switch on'}</button></span></div>`).join('')}</div>
@@ -4604,6 +4617,7 @@ document.addEventListener('input', e => {
 document.addEventListener('change', e => {
   const t = e.target, d = t.dataset; if (S.view !== 'admin') return;
   if (d.atill) admDo(() => sb.from('tenants').update({ valid_till: t.value || null }).eq('id', d.atill).then(r => { if (r.error) throw r.error; }), 'Access date saved.');
+  if (d.ailim) admDo(() => sb.from('tenants').update({ ai_limit: Math.max(0, parseInt(t.value) || 0) }).eq('id', d.ailim).then(r => { if (r.error) throw r.error; }), 'AI limit saved.');
   if (d.anotes) admDo(() => sb.from('tenants').update({ notes: t.value }).eq('id', d.anotes).then(r => { if (r.error) throw r.error; }), 'Notes saved.');
 });
 document.addEventListener('click', async e => {
@@ -4651,26 +4665,164 @@ function start(hot) {
   if (!restored) loadSample('esic', true); else render();
   libLoad().then(() => { render(); scheduleAll(); setTimeout(() => autoBackup(false), 4000); if (CLOUD) cloudStart(); });
 }
-if (location.protocol === 'file:') window.__dbg = s => eval(s);
-window.claude?.hot?.snapshot?.(() => S);
-window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
-
-(async () => {
-  if (!window.claude?.use) return;
-  dls = await claude.use('downloads');
-  if (!dls) status('Downloads are not available in this view.', true);
-  const user = await claude.use('user');
-  db = await claude.use('db');
-  if (user && db) {
-    try {
-      uid = await user.id();
-      await pullBiz(); pullOrders();
-      pullBids();
-    } catch (e) { }
-  }
-})();
-setTimeout(() => lib('out').catch(() => { }), 2500);
+// ================= AI ADD-ON (v4.0) =================
+// Server AI: your Anthropic key sits in the Supabase function "gem-ai"; each customer has a monthly limit.
+const SRVAI = () => !!(CLOUD && ME && cfg().aisrc !== 'own');
+const aiReady = () => aiOn() && (SRVAI() || (OWNKEY ? !!cfg().aikey : true));
+let AIUSE = null;
+async function aiUseLoad() { if (!SRVAI()) return; try { const { data } = await sb.rpc('my_ai'); if (data) { AIUSE = data; if (S.view === 'docs') { const el = $('aiuse'); if (el) el.textContent = aiUseTxt(); } } } catch (e) { } }
+const aiUseTxt = () => AIUSE && AIUSE.limit != null ? `AI runs this month: ${AIUSE.used} of ${AIUSE.limit}` : '';
+async function aiServer(payload, signal) {
+  const { data: s } = await sb.auth.getSession(); const tok = s?.session?.access_token; if (!tok) throw new Error('please sign in again');
+  let r;
+  try { r = await fetch(CLOUD.url.replace(/\/$/, '') + '/functions/v1/gem-ai', { method: 'POST', signal, headers: { 'content-type': 'application/json', Authorization: 'Bearer ' + tok, apikey: CLOUD.key }, body: JSON.stringify(payload) }); }
+  catch (e) { if (e.name === 'AbortError') throw e; throw new Error('could not reach the AI server. Check your internet'); }
+  let j = null; try { j = await r.json(); } catch (e) { }
+  if (!r.ok || !j) { const er = new Error(j?.error || (r.status === 404 ? 'the AI server function is not set up yet (ask your administrator)' : 'AI server error ' + r.status)); er.code = j?.code; throw er; }
+  return j;
 }
+async function aiSrvCall(prompt, images, signal, kind, tier, maxTok) {
+  const MORE = 'Continue the JSON exactly where you stopped. Do not repeat anything and do not add any prose.';
+  const content = [...(images || []).map(b64 => ({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: b64 } })), { type: 'text', text: prompt }];
+  let messages = [{ role: 'user', content }], text = '';
+  for (let round = 0; round < 4; round++) {
+    const j = await aiServer({ kind, tier, cont: round > 0, max_tokens: maxTok || 12000, messages }, signal);
+    text += (j.content || []).map(x => x.text || '').join('');
+    if (j.stop_reason !== 'max_tokens') break;
+    messages = [{ role: 'user', content }, { role: 'assistant', content: text.replace(/\s+$/, '') }, { role: 'user', content: MORE }];
+  }
+  aiUseLoad();
+  try { return parseLoose(text); }
+  catch (e) { if (!text.trim()) throw e; const j = await aiServer({ kind, cont: true, max_tokens: 12000, messages: [{ role: 'user', content: 'Turn this into ONE valid JSON object with the same content. Reply with the JSON only.\n\n' + text.slice(0, 120000) }] }, signal); return parseLoose((j.content || []).map(x => x.text || '').join('')); }
+}
+// lighter prompt for reading: no eligibility essay, just what the documents need
+const READ_PROMPT = () => DEEP_PROMPT
+  .replace(/,\n"analysis":\{[\s\S]*?"contradictions":\[[^\n]*\n?/, '}\n')
+  .replace(/GEM RULES TO APPLY[\s\S]*?Flag any buyer clause that is stricter than these defaults as a risk\.\n/, '')
+  .replace('Judge eligibility only from the BIDDER PROFILE; use "unclear" when the profile lacks the information.', '') +
+  `\nEXTRA RULES FOR "docs" AND "specs":
+- "docs": first list, in order and with the exact names, every document in the bid's "Document required from seller" field, with "seller": true. Then add documents/certificates asked for in the ATC or elsewhere, with "seller": false.
+- "specs": one entry per BoQ / line item, in order. Its FIRST clause must be "Quantity: <number> <unit>" (e.g. "Quantity: 25 Nos"), followed by the item's specification parameters as separate clauses. Include every item, even when there are many.
+- "atc": every buyer-added ATC clause, one per entry, full text.`;
+// ---------- feature 2: AI fills the documents ----------
+const FILL_PROMPT = `You help an Indian GeM (Government e-Marketplace) bidder fill the documents for one bid. Use ONLY the BID and BIDDER data below. Never invent a brand, model, certificate, order or number that the bidder data does not support.
+Reply with ONLY one JSON object:
+{"boq":[{"i":0,"make":"","model":"","offer":"specification offered, short, in the BoQ's own terms","ok":"Yes or No","why":"one short reason if No or if make is unknown"}],
+"atc":[{"i":0,"response":"short formal response, e.g. Accepted. / Accepted. ISO 9001:2015 certificate enclosed. / Will be complied with.","enclosure":"name of the document to enclose, or empty"}],
+"orders":["ids from BIDDER ORDERS that are supplies of the same or similar category to Central/State Government, PSUs or public listed companies, best match first; empty if none"],
+"claim":"years of experience the bidder can claim, e.g. 9 years, since 2017; empty if unknown",
+"notes":["short, concrete things the bidder must still check, supply or decide"]}
+Rules: "boq" and "atc" use the index i of the item / term as given. Use a brand for an item only when BIDDER PRODUCTS or BIDDER ORDERS show the bidder supplies that brand for that kind of item; else leave make and model empty and add a note. If the BoQ itself names a brand and the bidder supplies it, use it. "offer" may restate the BoQ specification when the bidder offers exactly that. For ATC terms that ask for a document, say it is enclosed only if it is in CERTIFICATES ON FILE; otherwise respond "Accepted" and add a note to arrange it.`;
+function fillContext() {
+  const p = S.p, r = RQD();
+  const items = S.specs.map((s, i) => `${i}. ${s.name} | ${s.cl.map(c => c.text).join('; ')}`).join('\n');
+  const atc = S.atc.map((a, i) => `${i}. ${a.text}`).join('\n');
+  const ords = ordAll().filter(o => !o.pid || o.pid === BIZ.active).slice(0, 60).map(o => `${o.id} | ${o.contractDate || ''} | buyer: ${o.buyerOrg || ''}${o.buyerDept ? ', ' + o.buyerDept : ''} | ${o.type} | ${o.contractNo || ''} | items: ${(o.items || []).map(it => `${it.name} x${it.qty} ${it.unit}${it.sell ? ' @' + it.sell : ''}`).join('; ')} | delivered: ${o.deliveredDate || ''}`).join('\n');
+  return `BID: ${S.b.bidNo || ''} | buyer ${S.b.buyerOrg || ''} | experience required: ${S.facts?.experience || '-'} | past performance: ${S.facts?.pastPerf || '-'} | total qty: ${bidQtyNum() || '-'}
+BOQ ITEMS (index. name | clauses):\n${items || '(none)'}
+ATC TERMS (index. text):\n${atc || '(none)'}
+BIDDER: ${p.co || ''}; ${bidderContext()}
+BIDDER PRODUCTS AND BRANDS: ${r.products || '(not given)'}
+BIDDER ORDERS (id | date | buyer | type | contract | items | delivered):\n${ords || '(none)'}`;
+}
+let fillBusy = false;
+async function aiFill() {
+  if (fillBusy) return; if (!aiReady()) return status(SRVAI() || OWNKEY ? 'AI is not available. Check Account → Settings.' : 'AI is switched off in Account → Settings.', true);
+  if (!S.specs.length && !S.atc.length) return status('No BoQ items or ATC terms yet. Upload the bid, or add them in the form first.', true);
+  fillBusy = true; const t0 = Date.now(); const tk = setInterval(() => busy(`AI is filling your documents… ${Math.round((Date.now() - t0) / 1000)} s`, 0.5, false), 500);
+  try {
+    const o = await (SRVAI() ? aiSrvCall(FILL_PROMPT + '\n\n' + fillContext(), null, undefined, 'fill', 'fast', 8000) : aiCall(FILL_PROMPT + '\n\n' + fillContext()));
+    const str = x => x == null ? '' : String(x).trim(); let n = 0;
+    (o.boq || []).forEach(b => { const s = S.specs[+b.i]; if (!s) return;
+      if (!s.make && str(b.make)) { s.make = str(b.make); n++; } if (!s.model && str(b.model)) { s.model = str(b.model); n++; }
+      if (!s.offer && str(b.offer)) { s.offer = str(b.offer); n++; } if (/^(yes|no)$/i.test(str(b.ok)) && !s.ok) s.ok = /^y/i.test(b.ok) ? 'Yes' : 'No'; });
+    (o.atc || []).forEach(a => { const t = S.atc[+a.i]; if (!t) return; if ((!t.a || t.a === 'Accepted') && str(a.response)) { t.a = str(a.response); n++; } if (!t.enc && str(a.enclosure)) { t.enc = str(a.enclosure); n++; } });
+    const r = RQD();
+    if (!r.orders.some(x => Object.values(x).some(v => String(v || '').trim()))) {
+      const ids = (o.orders || []).map(str); const os = ids.map(id => ordAll().find(x => x.id === id)).filter(Boolean).slice(0, 8);
+      if (os.length) { r.orders = os.map(x => { const d = x.contractDate || ''; const y = +d.slice(0, 4), m = +d.slice(5, 7); const fy = y ? (m >= 4 ? `${y}-${String(y + 1).slice(2)}` : `${y - 1}-${String(y).slice(2)}`) : '';
+        const q = (x.items || []).reduce((a, it) => a + (parseFloat(it.qty) || 0), 0), v = (x.items || []).reduce((a, it) => a + (parseFloat(it.qty) || 0) * (parseFloat(it.sell) || 0), 0);
+        return { fy, buyer: [x.buyerOrg, x.buyerDept].filter(Boolean).join(', '), no: [x.contractNo, d && fmtDate(d)].filter(Boolean).join(' dt '), items: (x.items || []).map(it => it.name).filter(Boolean).join(', '), qty: q ? String(q) : '', value: v ? String(Math.round(v)) : '', done: x.deliveredDate ? fmtDate(x.deliveredDate) : '' }; }); n += os.length; }
+    }
+    if (!r.claim && str(o.claim)) { r.claim = str(o.claim); n++; }
+    S.aiFill = { at: Date.now(), notes: (o.notes || []).map(str).filter(Boolean) };
+    saveProfileSoon(); save(); VER++; render();
+    status(n ? `AI filled ${n} field${n > 1 ? 's' : ''}. Check them below before downloading.` : 'AI found nothing more it could fill safely. See its notes.');
+  } catch (e) { if (e.name !== 'AbortError') status('AI could not fill: ' + (e.message || e), true); }
+  clearInterval(tk); busy(null); fillBusy = false;
+}
+// ---------- feature 3: check before upload ----------
+const blocksText = bl => bl.map(b => b.t === 'table' ? [b.head.join(' | '), ...b.rows.map(r => r.join(' | '))].join('\n') : b.t === 'list' ? b.items.map(x => '- ' + x).join('\n') : b.text != null ? String(b.text) : b.t === 'lh' ? '[letterhead]' : b.t === 'sign' ? '[signature block]' : '').filter(Boolean).join('\n');
+const numOf = s => { const l = amountLakh(s); return l ? l * 1e5 : 0; };
+function localChecks() {
+  const out = [], add = (box, sev, problem, fix) => out.push({ box, sev, problem, fix });
+  const sl = gemSlots(), r = RQD(), F = S.facts || {};
+  sl.forEach(s => {
+    if (!s.gen.length && !s.files.length) add(s.name, 'high', 'This box has nothing in it.', 'Add the document to Library, or use “Add it” to pick a document for this box.');
+    (s.need || []).filter(n => !s.files.some(f => libName(f.type) === n)).forEach(n => add(s.name, 'high', `${n} is not in your Library.`, 'Upload a scan of it in Library.'));
+    s.gen.forEach(([t, k]) => { const b = blanksIn(k); if (b) add(s.name, 'medium', `${t} has ${b} blank${b > 1 ? 's' : ''} (______).`, 'Fill the details below or use Edit.'); });
+  });
+  const avg = m => { const v = lastFYs().map(fy => parseFloat(String(m[fy] || '').replace(/,/g, '')) || 0).filter(Boolean); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : 0; };
+  const reqT = numOf(F.turnover), myT = avg(r.to); if (reqT && myT && myT < reqT) add('Bidder Turnover', mseRelax() ? 'medium' : 'high', `Your average turnover ₹${Math.round(myT).toLocaleString('en-IN')} is below the ₹${Math.round(reqT).toLocaleString('en-IN')} asked.`, mseRelax() ? 'Check whether the bid gives MSE relaxation for turnover and enclose your Udyam certificate.' : 'You may not qualify on turnover.');
+  const reqO = numOf(F.oemTurnover), myO = avg(r.oto); if (reqO && myO && myO < reqO) add('OEM Annual Turnover', 'high', `OEM average turnover ₹${Math.round(myO).toLocaleString('en-IN')} is below the ₹${Math.round(reqO).toLocaleString('en-IN')} asked.`, 'Quote an OEM that meets it.');
+  const pc = parseFloat(String(F.pastPerf || '').replace(/[^\d.]/g, '')) || 0, q = bidQtyNum();
+  if (pc && q) { const need = Math.ceil(q * pc / 100), by = {}; r.orders.forEach(o => { const n = parseFloat(String(o.qty || '').replace(/,/g, '')) || 0; if (n && o.fy) by[o.fy] = (by[o.fy] || 0) + n; }); const best = Math.max(0, ...Object.values(by));
+    if (!r.orders.length) add('Past Performance', 'high', `No past orders entered. You must show ${need} units supplied in one year.`, 'Add orders in “Past government orders”, or use Fill with AI.');
+    else if (best < need) add('Past Performance', 'high', `Your best year shows ${best} units; the bid needs ${need} (${pc}% of ${q}).`, 'Add more orders of the same or similar category, or check whether MSE/startup relaxation applies.'); }
+  S.specs.forEach((s, i) => { if (s.ok === 'No') add('Compliance of BoQ specification and supporting document', 'medium', `Item ${i + 1} (${s.name}) is marked “No”: that is a deviation.`, 'Offer a product that meets the BoQ, or explain the deviation.'); });
+  const noMake = S.specs.filter(s => !s.make).length; if (noMake) add('Compliance of BoQ specification and supporting document', 'medium', `${noMake} item${noMake > 1 ? 's have' : ' has'} no make/brand.`, 'Fill the brand in “BoQ items and your offer”.');
+  return out;
+}
+const CHECK_PROMPT = `You are a strict GeM (Government e-Marketplace, India) bid reviewer. A bidder is about to upload the files below, one file per GeM upload box. Compare them with what the BID asks for and list every problem that could get the bid rejected or cause a query: missing documents or certificates, figures that do not meet the criteria, wrong bid number or buyer, items or ATC terms not covered, blanks, statements that contradict each other, documents put in the wrong box.
+Reply with ONLY one JSON object: {"ready": true or false, "summary": "one or two sentences", "issues": [{"box": "the GeM upload box name", "sev": "high|medium|low", "problem": "short", "fix": "what exactly to do"}]}
+Be concrete and short. Do not repeat a problem that is already in KNOWN ISSUES. Do not invent requirements that the bid does not state.`;
+function checkContext(known) {
+  const F = S.facts || {};
+  const req = `BID ${S.b.bidNo || ''} | buyer ${S.b.buyerOrg || ''} | closing ${S.b.bidEnd || ''}
+Experience: ${F.experience || '-'} | Past performance: ${F.pastPerf || '-'} | Bidder turnover: ${F.turnover || '-'} | OEM turnover: ${F.oemTurnover || '-'} | MSE exemption: ${F.mseExempt || '-'} | Startup exemption: ${F.startupExempt || '-'} | EMD: ${F.emdNone ? 'not required' : (S.b.emd || '-')}
+Documents asked: ${(S.docs || []).map(d => d.text).join('; ')}
+BoQ items: ${S.specs.map((s, i) => `${i + 1}. ${s.name} (${qtyOf(s).join(' ')})`).join('; ')}
+ATC terms: ${S.atc.map((a, i) => `${i + 1}. ${a.text}`).join(' | ')}`;
+  const files = gemSlots().map((s, i) => `=== BOX ${i + 1}: ${s.name} ===\n${s.gen.map(([t, k]) => `--- ${t} ---\n` + blocksText(DOCS[k][1]())).join('\n')}${s.files.length ? '\nAttached scans: ' + s.files.map(f => `${f.name} (${libName(f.type)}${f.expiry ? ', expires ' + f.expiry : ''})`).join('; ') : ''}`).join('\n\n');
+  return `BID REQUIREMENTS\n${req}\n\nBIDDER PROFILE\n${bidderContext()}\n\nKNOWN ISSUES\n${known.map(x => `${x.box}: ${x.problem}`).join('\n') || 'none'}\n\nFILES TO UPLOAD\n${files}`.slice(0, 150000);
+}
+let chkBusy = false;
+async function runCheck() {
+  if (chkBusy) return; chkBusy = true;
+  const local = localChecks(); S.chk = { at: Date.now(), local, ai: null, aiErr: '', running: aiReady() }; render();
+  setTimeout(() => $('chkres')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
+  if (aiReady()) {
+    try { const o = await (SRVAI() ? aiSrvCall(CHECK_PROMPT + '\n\n' + checkContext(local), null, undefined, 'check', 'fast', 6000) : aiCall(CHECK_PROMPT + '\n\n' + checkContext(local)));
+      S.chk.ai = { ready: !!o.ready, summary: String(o.summary || ''), issues: (o.issues || []).map(x => ({ box: String(x.box || ''), sev: /high|medium|low/.test(x.sev) ? x.sev : 'medium', problem: String(x.problem || ''), fix: String(x.fix || '') })).filter(x => x.problem) }; }
+    catch (e) { S.chk.aiErr = e.message || String(e); }
+  }
+  S.chk.running = false; chkBusy = false; save(); render();
+}
+function checkCard() {
+  const C = S.chk; if (!C) return '';
+  const all = [...C.local.map(x => ({ ...x, src: 'rule' })), ...(C.ai ? C.ai.issues.map(x => ({ ...x, src: 'ai' })) : [])], order = { high: 0, medium: 1, low: 2 };
+  all.sort((a, b) => order[a.sev] - order[b.sev]);
+  const hi = all.filter(x => x.sev === 'high').length, ok = !hi && (!C.ai || C.ai.ready);
+  return `<section class="card chkcard ${ok ? 'good' : 'bad'}" id="chkres"><div class="cb-h"><div><b>${ok ? ic('check') + ' Looks ready to upload' : `${hi} problem${hi === 1 ? '' : 's'} to fix before upload`}</b><span>Checked ${new Date(C.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} · ${C.running ? 'AI is reviewing the files…' : C.ai ? 'rules + AI review' : C.aiErr ? 'rules only (AI: ' + esc(C.aiErr) + ')' : 'rules only'}</span></div><button class="btn sm" data-chkrun="1">${ic('search')} Check again</button></div>
+  ${C.ai?.summary ? `<p class="chksum">${esc(C.ai.summary)}</p>` : ''}
+  ${all.length ? `<ul class="chklist">${all.map(x => `<li class="sev-${x.sev}"><span class="tag ${x.sev === 'high' ? 'red' : x.sev === 'medium' ? 'amber' : ''}">${x.sev}</span><div><b>${esc(x.box)}</b>: ${esc(x.problem)}${x.fix ? `<small>${esc(x.fix)}</small>` : ''}</div>${x.src === 'ai' ? '<em class="aitag">AI</em>' : ''}</li>`).join('')}</ul>` : C.running ? '' : '<p class="hint">No problems found.</p>'}</section>`;
+}
+function aiDocsBar() {
+  if (!aiOn()) return '';
+  if (!aiReady()) return OWNKEY && !CLOUD ? `<div class="aibar"><span>${ic('spark')} Add your Anthropic API key in Account → Settings to let AI read bids, fill and check your documents.</span><button class="btn sm" data-go="account" data-atab2="settings">Add key</button></div>` : '';
+  const u = `<small id="aiuse">${esc(aiUseTxt())}</small>`;
+  if (aiBusy) return `<div class="aibar run"><span>${ic('spark')} AI is reading the whole bid (items, BoQ, ATC, documents)… usually 30–90 s. You can keep working.</span><button class="btn sm" id="aicancel2">Stop</button></div>`;
+  if (S.aiError) return `<div class="aibar err"><span>${ic('spark')} AI reading failed: ${esc(S.aiError)}</span><button class="btn sm" data-airead="1">Try again</button>${u}</div>`;
+  if (S.ai) return `<div class="aibar ok"><span>${ic('spark')} AI read this bid: ${S.specs.length} item${S.specs.length === 1 ? '' : 's'}, ${S.atc.length} ATC term${S.atc.length === 1 ? '' : 's'}, ${S.docs.length} documents${S.ai.filled?.length ? ' · added ' + esc(S.ai.filled.slice(0, 3).join(', ')) : ''}.</span><button class="btn sm" data-airead="1">Read again</button>${u}</div>`;
+  return hasBid() ? `<div class="aibar"><span>${ic('spark')} Let AI read the whole bid to find every item, BoQ line, ATC term and required document.</span><button class="btn sm pri" data-airead="1">Read with AI</button>${u}</div>` : '';
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-airead],[data-aifill],[data-chkrun],#aicancel2'); if (!b) return;
+  if (b.id === 'aicancel2') { aiAbort?.abort(); return; }
+  if (b.dataset.airead) { S.aiError = ''; runAI(false); render(); return; }
+  if (b.dataset.aifill) return aiFill();
+  if (b.dataset.chkrun) return runCheck();
+});
 
 // ================= AUTO UPDATE (v3.8) =================
 // The website reloads itself when a newer version is on the server; the phone app offers the new APK.
@@ -4691,6 +4843,28 @@ setTimeout(() => lib('out').catch(() => { }), 2500);
   setTimeout(check, 1500); setInterval(check, 5 * 60 * 1000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
 })();
+if (location.protocol === 'file:') window.__dbg = s => eval(s);
+window.claude?.hot?.snapshot?.(() => S);
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+
+(async () => {
+  if (!window.claude?.use) return;
+  dls = await claude.use('downloads');
+  if (!dls) status('Downloads are not available in this view.', true);
+  const user = await claude.use('user');
+  db = await claude.use('db');
+  if (user && db) {
+    try {
+      uid = await user.id();
+      await pullBiz(); pullOrders();
+      pullBids();
+    } catch (e) { }
+  }
+})();
+setTimeout(() => lib('out').catch(() => { }), 2500);
+
+
+}
 
 </script>
 </body>
