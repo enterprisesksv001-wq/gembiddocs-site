@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<script>window.GEMCLOUD = {"url": "https://dcpoaajtcwplkkbftncd.supabase.co", "key": "sb_publishable_gBwiC_cNdQAddiki0hrebg_PnjWU8gU", "site": "https://enterprisesksv001-wq.github.io/gembiddocs-site/", "apk": "https://enterprisesksv001-wq.github.io/gembiddocs-site/GeM-Bid-Docs.apk"};</script>
+<script>window.GEMCLOUD = {"url": "https://dcpoaajtcwplkkbftncd.supabase.co", "key": "sb_publishable_gBwiC_cNdQAddiki0hrebg_PnjWU8gU", "site": "https://enterprisesksv001-wq.github.io/gembiddocs-site/", "apk": "https://enterprisesksv001-wq.github.io/gembiddocs-site/GeM-Bid-Docs.apk", "fn": "dynamic-handler"};</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b0d0f">
@@ -2652,7 +2652,7 @@ function saveProfileSoon() {
 }
 
 // ================= FEATURES (v1.4) =================
-const APP_VERSION = '4.0';
+const APP_VERSION = '4.0.1';
 // ---------- diagnostics ----------
 const ERRLOG = [];
 addEventListener('error', e => { ERRLOG.push(new Date().toISOString() + ' ' + (e.message || 'error') + ' @' + (e.lineno || '')); if (ERRLOG.length > 30) ERRLOG.shift(); });
@@ -4675,7 +4675,7 @@ const aiUseTxt = () => AIUSE && AIUSE.limit != null ? `AI runs this month: ${AIU
 async function aiServer(payload, signal) {
   const { data: s } = await sb.auth.getSession(); const tok = s?.session?.access_token; if (!tok) throw new Error('please sign in again');
   let r;
-  try { r = await fetch(CLOUD.url.replace(/\/$/, '') + '/functions/v1/gem-ai', { method: 'POST', signal, headers: { 'content-type': 'application/json', Authorization: 'Bearer ' + tok, apikey: CLOUD.key }, body: JSON.stringify(payload) }); }
+  try { r = await fetch(CLOUD.url.replace(/\/$/, '') + '/functions/v1/' + (CLOUD.fn || 'gem-ai'), { method: 'POST', signal, headers: { 'content-type': 'application/json', Authorization: 'Bearer ' + tok, apikey: CLOUD.key }, body: JSON.stringify(payload) }); }
   catch (e) { if (e.name === 'AbortError') throw e; throw new Error('could not reach the AI server. Check your internet'); }
   let j = null; try { j = await r.json(); } catch (e) { }
   if (!r.ok || !j) { const er = new Error(j?.error || (r.status === 404 ? 'the AI server function is not set up yet (ask your administrator)' : 'AI server error ' + r.status)); er.code = j?.code; throw er; }
